@@ -1,8 +1,7 @@
 # QPATutorialsCourse
 
-Graded learnr tutorials for PLSC 309H: Quantitative Political Analysis 
-at Penn State University. Tutorials use `gradethis` for exercise grading 
-and `learnrhash` for Canvas submission.
+Interactive learnr tutorials for PLSC 309H: Quantitative Political Analysis 
+at Penn State University. Tutorials use `gradethis` to check exercise answers.
 
 ## Installation
 
