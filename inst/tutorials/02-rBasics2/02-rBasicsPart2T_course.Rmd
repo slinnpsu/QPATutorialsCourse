@@ -254,6 +254,22 @@ TO <- import("___")
 TO
 ```
 
+```{r data4-import-csv-error-check}
+grade_this({
+  err <- if (exists(".error") && inherits(.error, "condition")) .error else .result
+  msg <- if (inherits(err, "condition")) conditionMessage(err) else ""
+  code_no_comments <- gsub("#[^\n]*", "", paste(.user_code, collapse = "\n"))
+  if (grepl("load\\s*\\(", code_no_comments)) {
+    fail("`load()` reads only R data files (.RData). Use `import()` to read a .txt file, and assign the result to **TO**.")
+  }
+  obj <- regmatches(msg, regexec("object '([^']+)' not found", msg))[[1]]
+  if (length(obj) == 2) {
+    fail(paste0("R cannot find anything called `", obj[2], "`. If it is meant as text, such as a file name, put it inside quotation marks. Otherwise, check its spelling and capitalization."))
+  }
+  fail(paste0("Your code stopped with an error, so it could not be checked. R's message was: ", msg, ". Check that the file name is spelled exactly as \\\"turnout2.txt\\\", inside quotation marks."))
+})
+```
+
 ```{r data4-import-csv-check}
 grade_this({
   code <- paste(.user_code, collapse = "\n")
@@ -278,7 +294,7 @@ grade_this({
 ```
 
 ::: {.caution}
-**Do not assign the result of `load()`.** The two functions work in opposite directions, and this is where it goes wrong most often. `load()` creates the objects in your workspace by itself, so there is nothing to assign --- put `<-` in front of it and what you capture is the *name* of the object it created, as text, rather than the data. If you want to see what was loaded, add `verbose = TRUE` as you did above. `import()` is the reverse: it hands back a data frame and does nothing further with it, so leaving out the `<-` prints the data to the screen and stores nothing you can use later.
+**`import()` needs `<-`.** Unlike `load()`, `import()` hands back a data frame and does nothing further with it, so leaving out the `<-` prints the data to the screen and stores nothing you can use later.
 :::
 
 ## Learning about the Data
@@ -585,7 +601,7 @@ Checking variable types before you start analyzing is important because many R f
 str(unFBposts)
 ```
 
-In the `str()` output, each variable appears on its own line. The abbreviation after the colon tells you the variable type, and the values after that show a preview of what is stored in the column. Most variables here are what you would expect: **likes_count**, **comments_count**, **shares_count**, and **month** are all `int` (integer). But look closely at `date` --- its type abbreviation may surprise you.
+In the `str()` output, each variable appears on its own line. The abbreviation after the colon tells you the variable type, and the values after that show a preview of what is stored in the column. Most variables here are what you would expect: **likes_count**, **comments_count**, **shares_count**, and **month** are all `int` (integer). But look closely at **date** --- its type abbreviation may surprise you.
 
 **Practice 13: Read a variable type from `str()` output**
 
@@ -742,7 +758,7 @@ grade_this({
 })
 ```
 
-The first UN Facebook post in 2015 was a happy new year message. More importantly, the `$` and `[ ]` syntax gives you a way to look up any value in your data: you name the variable and the position, and R returns the result. Later you will see how to replace the fixed position with a condition --- for instance, asking for the row where likes_count is highest --- which is how you will typically use this in your own analyses.
+The first UN Facebook post in 2015 was a happy new year message. More importantly, the `$` and `[ ]` syntax gives you a way to look up any value in your data: you name the variable and the position, and R returns the result. Later you will see how to replace the fixed position with a condition --- for instance, asking for the row where **likes_count** is highest --- which is how you will typically use this in your own analyses.
 
 ## Missing Values
 
@@ -807,6 +823,9 @@ grade_this({
   if (!is.numeric(.result) || length(.result) != 1) {
     fail("Your result should be a single number.")
   }
+  if (isTRUE(all.equal(as.numeric(.result), as.numeric(sum(!is.na(unFBposts$message)))))) {
+    fail("Your code counts the posts that have a recorded value, not the missing ones. Remove the `!` so that `is.na()` marks the missing values.")
+  }
   if (!isTRUE(all.equal(as.numeric(.result), as.numeric(sum(is.na(unFBposts$message)))))) {
     fail("Combine `sum()` and `is.na()` and apply them to **message** in **unFBposts**.")
   }
@@ -861,6 +880,9 @@ grade_this({
   }
   if (!is.numeric(.result) || length(.result) != 1) {
     fail("Your result should be a single number.")
+  }
+  if (isTRUE(all.equal(as.numeric(.result), as.numeric(sum(!is.na(unFBposts$comments_count)))))) {
+    fail("Your code counts the posts that have a recorded value, not the missing ones. Remove the `!` so that `is.na()` marks the missing values.")
   }
   if (!isTRUE(all.equal(as.numeric(.result), as.numeric(sum(is.na(unFBposts$comments_count)))))) {
     fail("Combine `sum()` and `is.na()` and apply them to **comments_count**.")
@@ -1100,8 +1122,6 @@ The first line shows the logical vector itself for the first six posts; the seco
 
 ## Indexing in a Data Frame
 
-Comparison operators become far more useful once they are combined with `which()`, which is what this section builds toward.
-
 Tutorial 1 indexes vectors using a single number inside square brackets. Data frames add one extra layer because they have rows and columns, so indexing requires two numbers separated by a comma: `data_frame[row, column]`. The row number comes first, the column number second.
 
 **Run and observe 28: Access a single cell**
@@ -1112,17 +1132,19 @@ The code below returns the value in row 3, column 2 of **unFBposts**. Use the "R
 unFBposts[3, 2]
 ```
 
-The variable `date` is in column 2, so this returns the date of the third post in the data set.
+The variable **date** is in column 2, so this returns the date of the third post in the data set.
 
-To retrieve all values of a variable you can leave the row position blank, which tells R "give me all rows." You can also specify a range of rows using a colon, and you can use the variable name in quotes instead of the column number.
+To retrieve every row of a column, leave the row position blank: `unFBposts[, "type"]` returns the type of every post. Leaving the column position blank works the same way and returns every variable for the rows you name. You can also select a sequence of rows with a colon, as in `10:15`, and you can name a column in quotes instead of giving its number.
 
-**Run and observe 29: Access a range of rows from a named column**
+**Run and observe 29: Select rows and columns**
 
 ```{r data-explore-index2, exercise=TRUE, exercise.cap="Run and observe 29"}
 unFBposts[10:15, "type"]
+head(unFBposts[, "type"])
+unFBposts[3, ]
 ```
 
-Notice that the output labels the first result `[1]` even though you extracted rows 10 through 15. R always relabels the output starting from `[1]` regardless of which rows you selected --- the content is correct even though the position labels reset.
+This exercise runs three expressions, so you will get three blocks of output. The first returns rows 10 through 15 of **type**. Notice that the output labels the first result `[1]` even though you extracted rows 10 through 15: R always relabels the output starting from `[1]` regardless of which rows you selected --- the content is correct even though the position labels reset. The second leaves the row position blank, so it takes every row of **type**, and `head()` keeps the printout to the first six. The third leaves the column position blank and returns every variable for the third post.
 
 ## Finding the Case with the Highest or Lowest Value
 
@@ -1130,7 +1152,7 @@ You will often want to find the specific observation that has the highest or low
 
 The key idea is: first find the row you want, then retrieve the variable you want from that row or rows.
 
-Recall from the previous section that `==` tests whether two values are equal, returning TRUE or FALSE for every element it is applied to.
+Recall from the Comparison Operators section that `==` tests whether two values are equal, returning TRUE or FALSE for every element it is applied to.
 
 The `which()` function takes a logical vector of TRUE and FALSE values and returns the index positions where the value is TRUE. So `which(x == 5)` returns the positions in x where the value equals 5.
 
@@ -1143,8 +1165,8 @@ unFBposts$message[which(unFBposts$likes_count == max(unFBposts$likes_count))]
 When code is nested like this, read it from the inside out: first find the maximum, then find the row or rows with that maximum, then retrieve the message from there. Note that `which()` returns every position where the condition is TRUE, not just the first. If two posts tie for the most likes, both messages come back --- so this pattern gives you all the matching cases, which is not always a single one. Here is what each part does:
 
 - `max(unFBposts$likes_count)` finds the largest value in the likes_count column. **likes_count** has no missing values, so no `na.rm = TRUE` is needed; add it only for a variable that has some.
-- `unFBposts$likes_count == max(...)` compares every value in likes_count to that maximum, producing a vector of TRUE and FALSE values --- TRUE wherever the value matches the maximum.
-- `which(...)` extracts the row index or indices where that comparison is TRUE --- that is, the row(s) where likes_count equals its maximum.
+- `unFBposts$likes_count == max(...)` compares every value in **likes_count** to that maximum, producing a vector of TRUE and FALSE values --- TRUE wherever the value matches the maximum.
+- `which(...)` extracts the row index or indices where that comparison is TRUE --- that is, the row(s) where **likes_count** equals its maximum.
 - `unFBposts$message[which(...)]` uses those row indices to retrieve the corresponding message text.
 
 **Run and observe 30: Find the most-liked message**
@@ -1278,7 +1300,7 @@ grade_this({
 
 ## Creating a New Variable in a Data Frame
 
-Data rarely arrive holding the variable your question is about. A file gives you what was collected: counts, dates, categories, whatever the source chose to record. A research question is usually about something built from those --- a total, a rate, a share, a difference between two columns. If your question is about how much engagement a post drew, neither likes nor shares answers it on its own. Creating a variable is how you close that gap.
+Data rarely arrive holding the variable your question is about. A file gives you what was collected: counts, dates, categories, whatever the source chose to record. A research question is usually about something built from those --- a total, a rate, a proportion, a difference between two columns. If your question is about how much engagement a post drew, neither likes nor shares answers it on its own. Creating a variable is how you close that gap.
 
 Creating it *inside* the data frame matters too. A variable stored there stays lined up with every other variable, row by row, so it travels with the data when you filter, group, summarize or plot. A standalone object holding the same numbers would have to be kept in step by hand.
 
