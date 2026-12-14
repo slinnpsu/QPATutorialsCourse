@@ -764,6 +764,19 @@ grade_this({
   if (!inherits(.result, "ggplot")) {
     fail("Your code should return a ggplot object. If you're seeing an error rather than a plot, the most common causes are: a missing `+` at the end of a line, unmatched parentheses, or a label string that is missing its quotation marks.")
   }
+  # Tutorial 1: name every argument that assigns a role --- data = and
+  # mapping = in ggplot(), mapping = in a layer, and each aesthetic in aes().
+  arg_code <- gsub('("(?:\\\\.|[^"\\\\])*")|#[^\r\n]*', "\\1", paste(.user_code, collapse = "\n"), perl = TRUE)
+  if (grepl("ggplot\\s*\\(\\s*(?!data\\s*=|mapping\\s*=|\\))[A-Za-z.]", arg_code, perl = TRUE)) {
+    fail("Write the data frame by name, `data = ...`, as in the examples.")
+  }
+  aes_at <- gregexpr("\\baes\\s*\\(", arg_code, perl = TRUE)[[1]]
+  if (aes_at[1] > 0 && !all(vapply(aes_at, function(p) grepl("mapping\\s*=\\s*$", substr(arg_code, 1, p - 1), perl = TRUE), logical(1)))) {
+    fail("Write each mapping by name, `mapping = aes(...)`, in `ggplot()` and in any layer that has its own `aes()`.")
+  }
+  if (grepl("\\baes\\s*\\(\\s*(?![A-Za-z_.]+\\s*=)[^)\\s]", arg_code, perl = TRUE)) {
+    fail("Name each aesthetic inside `aes()`, writing `x =`, `y =` or `fill =` before the variable it maps.")
+  }
 
   has_geom_bar <- any(vapply(.result$layers, function(layer) {
     inherits(layer$geom, "GeomBar")
@@ -888,7 +901,7 @@ Colors can be named --- `"red"`, `"steelblue"` --- but R's names are a fixed lis
 
 ```{r visual-bar-proportion-region, exercise=TRUE, exercise.cap="Run and observe 20", fig.alt="Proportion bar chart of US states by Census region, with four bars labeled South, Northeast, Midwest, and West. The y-axis is labeled Proportion and runs from 0 to about 0.3. South is tallest at just over 0.3, Northeast smallest at about 0.18, with Midwest and West in between."}
 ggplot(data = df, mapping = aes(x = region)) +
-  geom_bar(aes(y = after_stat(prop), group = 1), fill = "#0072B2") +
+  geom_bar(mapping = aes(y = after_stat(prop), group = 1), fill = "#0072B2") +
   labs(title = "Proportion of US States in Each Census Region",
        x = NULL,
        y = "Proportion")
@@ -970,8 +983,8 @@ When you finish, look at the relative bar heights before moving to the interpret
 
 ```{r visual-practice-bar-proportion-regime-hint-3}
 # Hint 3 of 3
-# Inside geom_bar(), map y to after_stat(prop) and set
-# group = 1 in the same aes() call. Put fill = "#D55E00"
+# Inside geom_bar(), write mapping = aes() with y set to
+# after_stat(prop) and group = 1. Put fill = "#D55E00"
 # outside aes(). regime_type3 is already a factor, so no
 # factor() wrapper is needed.
 ```
@@ -1011,6 +1024,19 @@ grade_this({
   }
   if (!inherits(.result, "ggplot")) {
     fail("Your code should return a ggplot object. If you're seeing an error rather than a plot, the most common causes are: a missing `+` at the end of a line, unmatched parentheses, or a label string that is missing its quotation marks.")
+  }
+  # Tutorial 1: name every argument that assigns a role --- data = and
+  # mapping = in ggplot(), mapping = in a layer, and each aesthetic in aes().
+  arg_code <- gsub('("(?:\\\\.|[^"\\\\])*")|#[^\r\n]*', "\\1", paste(.user_code, collapse = "\n"), perl = TRUE)
+  if (grepl("ggplot\\s*\\(\\s*(?!data\\s*=|mapping\\s*=|\\))[A-Za-z.]", arg_code, perl = TRUE)) {
+    fail("Write the data frame by name, `data = ...`, as in the examples.")
+  }
+  aes_at <- gregexpr("\\baes\\s*\\(", arg_code, perl = TRUE)[[1]]
+  if (aes_at[1] > 0 && !all(vapply(aes_at, function(p) grepl("mapping\\s*=\\s*$", substr(arg_code, 1, p - 1), perl = TRUE), logical(1)))) {
+    fail("Write each mapping by name, `mapping = aes(...)`, in `ggplot()` and in any layer that has its own `aes()`.")
+  }
+  if (grepl("\\baes\\s*\\(\\s*(?![A-Za-z_.]+\\s*=)[^)\\s]", arg_code, perl = TRUE)) {
+    fail("Name each aesthetic inside `aes()`, writing `x =`, `y =` or `fill =` before the variable it maps.")
   }
 
   if (!is.data.frame(.result$data) || !"regime_type3" %in% names(.result$data)) {
@@ -1280,7 +1306,7 @@ question("A bar chart of a nominal variable shows four categories. One category 
 
 **Visualizing a nominal variable** layers [ggplot2]{.package-name} components with `+`: `ggplot()` sets up the data and maps the variable to the x-axis, `geom_bar()` adds a [geom]{.important-text} layer that counts cases and draws bars, `labs()` adds titles and axis labels, and `scale_x_discrete()` replaces stored values with meaningful category labels. Pair each label with the value it replaces, as in `c("0" = "Clinton")`, so the order you list them in cannot matter. Use `factor()` when a variable is stored as numeric codes but should be treated as categorical; character variables and variables already stored as factors do not need it. Fixed visual properties like fill color go outside `aes()`, because they are settings applied to all bars equally rather than mappings from variables. A color can be given as one of R's names or as a hex code, which specifies any color precisely --- this course uses five, beginning with `"#0072B2"`, a strong blue.
 
-**Turning counts into proportions** takes `aes(y = after_stat(prop), group = 1)` inside `geom_bar()`. Check first whether the variable has missing values, because the two chart types need different handling. For a frequency chart, `na.translate = FALSE` inside `scale_x_discrete()` is enough --- hiding one bar changes nothing about the others. For a proportion chart it is not, because the missing cases would still sit in the denominator; filter them out before `ggplot()` with `filter(!is.na(variable))`. The proportions then describe the cases that have a recorded value.
+**Turning counts into proportions** takes `mapping = aes(y = after_stat(prop), group = 1)` inside `geom_bar()`. Check first whether the variable has missing values, because the two chart types need different handling. For a frequency chart, `na.translate = FALSE` inside `scale_x_discrete()` is enough --- hiding one bar changes nothing about the others. For a proportion chart it is not, because the missing cases would still sit in the denominator; filter them out before `ggplot()` with `filter(!is.na(variable))`. The proportions then describe the cases that have a recorded value.
 
 **Choosing a format** is a decision about purpose and audience. You may report the modal category and the proportion of cases in it, or present the entire distribution in a table or a bar chart. A table and a plot often communicate the same underlying distribution, so you usually do not need both in a final presentation unless each serves a distinct purpose. Use a proportion table when readers need exact values. Use a bar chart when you want the pattern to be visible at a glance. Use prose when one or two numbers tell the story on their own. Whatever format you choose, describe its contents in the text --- do not leave a table or figure to speak for itself. These choices --- which tool fits the variable, which format fits the audience --- recur in every tutorial that follows.
 

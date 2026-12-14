@@ -749,6 +749,19 @@ grade_this({
   if (!inherits(.result, "ggplot")) {
     fail("Your code should return a ggplot object. If you're seeing an error rather than a plot, the most common causes are: a missing `+` at the end of a line, unmatched parentheses, or a label string that is missing its quotation marks.")
   }
+  # Tutorial 1: name every argument that assigns a role --- data = and
+  # mapping = in ggplot(), mapping = in a layer, and each aesthetic in aes().
+  arg_code <- gsub('("(?:\\\\.|[^"\\\\])*")|#[^\r\n]*', "\\1", paste(.user_code, collapse = "\n"), perl = TRUE)
+  if (grepl("ggplot\\s*\\(\\s*(?!data\\s*=|mapping\\s*=|\\))[A-Za-z.]", arg_code, perl = TRUE)) {
+    fail("Write the data frame by name, `data = ...`, as in the examples.")
+  }
+  aes_at <- gregexpr("\\baes\\s*\\(", arg_code, perl = TRUE)[[1]]
+  if (aes_at[1] > 0 && !all(vapply(aes_at, function(p) grepl("mapping\\s*=\\s*$", substr(arg_code, 1, p - 1), perl = TRUE), logical(1)))) {
+    fail("Write each mapping by name, `mapping = aes(...)`, in `ggplot()` and in any layer that has its own `aes()`.")
+  }
+  if (grepl("\\baes\\s*\\(\\s*(?![A-Za-z_.]+\\s*=)[^)\\s]", arg_code, perl = TRUE)) {
+    fail("Name each aesthetic inside `aes()`, writing `x =`, `y =` or `fill =` before the variable it maps.")
+  }
   if (!is.data.frame(.result$data) || !"wage_growth" %in% names(.result$data)) {
     fail("Use **counties** as the data frame in `ggplot()`.")
   }
@@ -837,7 +850,7 @@ question("Using the binwidth you settled on in the last question, which of the f
 
 Often it is useful to add a vertical line to a histogram to mark where the median or mean falls. The `geom_vline()` function adds this layer, and its key argument is `xintercept`, which sets the x-axis value where the line appears.
 
-When that value has to be computed from the data, you have two routes, and the difference is about where R looks for the variable. Inside `aes()`, ggplot looks up bare variable names in the data frame named in `ggplot()`, so `aes(xintercept = median(wage_growth, na.rm = TRUE))` works. Outside `aes()` you are in ordinary R, which does not look inside that data frame, so you have to name it: `xintercept = median(counties$wage_growth, na.rm = TRUE)`. Both produce the same line. That same rule explains why `annotate()` needs `counties$wage_growth` later in this section --- it does not inherit the data context either.
+When that value has to be computed from the data, you have two routes, and the difference is about where R looks for the variable. Inside `aes()`, ggplot looks up bare variable names in the data frame named in `ggplot()`, so `mapping = aes(xintercept = median(wage_growth, na.rm = TRUE))` works. Outside `aes()` you are in ordinary R, which does not look inside that data frame, so you have to name it: `xintercept = median(counties$wage_growth, na.rm = TRUE)`. Both produce the same line. That same rule explains why `annotate()` needs `counties$wage_growth` later in this section --- it does not inherit the data context either.
 
 Three more arguments control how the line looks, and all three are fixed settings rather than mappings, so they go outside `aes()`. `color` sets the line's color; the vermilion `"#D55E00"` is a good choice here because it stands out against the blue bars, and a reference line in a color close to that of the bars is hard to see. `linetype` sets the line's pattern, and takes values including `"solid"`, `"dashed"`, `"dotted"`, and `"dotdash"`. A broken line is conventional for a reference line: it signals that the line is an annotation you have added rather than part of the data itself. `linewidth` sets how thick the line is, and defaults to 0.5, which is thin enough to be hard to see against filled bars, so a reference line usually needs a larger value.
 
@@ -846,7 +859,7 @@ Three more arguments control how the line looks, and all three are fixed setting
 ```{r try_it_label_median_line, exercise=TRUE,exercise.cap="Run and observe 16", fig.alt="Histogram of wage growth with 60 bins, overlaid with a dashed vertical line marking the median at about 4.7 percent. The line passes through the tallest bar, near the center of the main cluster of counties."}
 ggplot(data = counties, mapping = aes(x = wage_growth)) +
   geom_histogram(fill = "#0072B2", color = "white", bins = 60) +
-  geom_vline(aes(xintercept = median(wage_growth, na.rm = TRUE)),
+  geom_vline(mapping = aes(xintercept = median(wage_growth, na.rm = TRUE)),
              color = "#D55E00", linetype = "dashed", linewidth = 0.8) +
   labs(title = "Wage Growth in US Counties in 2016",
        x = NULL,
@@ -875,7 +888,7 @@ This exercise builds the same histogram again, this time marking the mean rather
 ```{r plot_vertical_and_text, exercise=TRUE, exercise.cap="Practice 17", fig.alt="Histogram of wage growth with 60 bins, overlaid with a dotted vertical line at the mean. A text label naming the mean and reporting its value sits to the right of the peak."}
 ggplot(data = counties, mapping = aes(x = wage_growth)) +
   geom_histogram(fill = "#0072B2", color = "white", bins = 60) +
-  geom_vline(aes(xintercept = ___(wage_growth, na.rm = TRUE)),
+  geom_vline(mapping = aes(xintercept = ___(wage_growth, na.rm = TRUE)),
              color = "#D55E00", linetype = "dotted", linewidth = 0.8) +
   annotate(___, x = 25, y = 900,
            label = paste0("___",
@@ -921,6 +934,19 @@ grade_this({
   }
   if (!inherits(.result, "ggplot")) {
     fail("Your code should return a ggplot object. If you're seeing an error rather than a plot, the most common causes are: a missing `+` at the end of a line, unmatched parentheses, or a label string that is missing its quotation marks.")
+  }
+  # Tutorial 1: name every argument that assigns a role --- data = and
+  # mapping = in ggplot(), mapping = in a layer, and each aesthetic in aes().
+  arg_code <- gsub('("(?:\\\\.|[^"\\\\])*")|#[^\r\n]*', "\\1", paste(.user_code, collapse = "\n"), perl = TRUE)
+  if (grepl("ggplot\\s*\\(\\s*(?!data\\s*=|mapping\\s*=|\\))[A-Za-z.]", arg_code, perl = TRUE)) {
+    fail("Write the data frame by name, `data = ...`, as in the examples.")
+  }
+  aes_at <- gregexpr("\\baes\\s*\\(", arg_code, perl = TRUE)[[1]]
+  if (aes_at[1] > 0 && !all(vapply(aes_at, function(p) grepl("mapping\\s*=\\s*$", substr(arg_code, 1, p - 1), perl = TRUE), logical(1)))) {
+    fail("Write each mapping by name, `mapping = aes(...)`, in `ggplot()` and in any layer that has its own `aes()`.")
+  }
+  if (grepl("\\baes\\s*\\(\\s*(?![A-Za-z_.]+\\s*=)[^)\\s]", arg_code, perl = TRUE)) {
+    fail("Name each aesthetic inside `aes()`, writing `x =`, `y =` or `fill =` before the variable it maps.")
   }
   vline_layers <- Filter(function(layer) inherits(layer$geom, "GeomVline"), .result$layers)
   if (length(vline_layers) == 0) {
@@ -1043,7 +1069,8 @@ Every layer is one you have already seen, and the plot is less work than it look
 # Hint 3 of 4
 # In geom_histogram(), set bins = 30, fill = "#0072B2",
 # and color = "white". In each geom_vline(), set
-# xintercept inside aes() --- median() for one line and
+# xintercept inside mapping = aes() --- median() for one
+# line and
 # mean() for the other --- with color = "#D55E00" and
 # linewidth = 0.8 outside aes().
 ```
@@ -1087,6 +1114,19 @@ grade_this({
   }
   if (!inherits(.result, "ggplot")) {
     fail("Your code should return a ggplot object. If you're seeing an error rather than a plot, the most common causes are: a missing `+` at the end of a line, unmatched parentheses, or a label string that is missing its quotation marks.")
+  }
+  # Tutorial 1: name every argument that assigns a role --- data = and
+  # mapping = in ggplot(), mapping = in a layer, and each aesthetic in aes().
+  arg_code <- gsub('("(?:\\\\.|[^"\\\\])*")|#[^\r\n]*', "\\1", paste(.user_code, collapse = "\n"), perl = TRUE)
+  if (grepl("ggplot\\s*\\(\\s*(?!data\\s*=|mapping\\s*=|\\))[A-Za-z.]", arg_code, perl = TRUE)) {
+    fail("Write the data frame by name, `data = ...`, as in the examples.")
+  }
+  aes_at <- gregexpr("\\baes\\s*\\(", arg_code, perl = TRUE)[[1]]
+  if (aes_at[1] > 0 && !all(vapply(aes_at, function(p) grepl("mapping\\s*=\\s*$", substr(arg_code, 1, p - 1), perl = TRUE), logical(1)))) {
+    fail("Write each mapping by name, `mapping = aes(...)`, in `ggplot()` and in any layer that has its own `aes()`.")
+  }
+  if (grepl("\\baes\\s*\\(\\s*(?![A-Za-z_.]+\\s*=)[^)\\s]", arg_code, perl = TRUE)) {
+    fail("Name each aesthetic inside `aes()`, writing `x =`, `y =` or `fill =` before the variable it maps.")
   }
   if (!is.data.frame(.result$data) || !"dem2p_percent" %in% names(.result$data)) {
     fail("Use **dem2p_percent** from the **counties** data frame for this plot.")
@@ -1381,6 +1421,19 @@ grade_this({
   if (!inherits(.result, "ggplot")) {
     fail("Your code should return a ggplot object. If you're seeing an error rather than a plot, the most common causes are: a missing `+` at the end of a line, unmatched parentheses, or a label string that is missing its quotation marks.")
   }
+  # Tutorial 1: name every argument that assigns a role --- data = and
+  # mapping = in ggplot(), mapping = in a layer, and each aesthetic in aes().
+  arg_code <- gsub('("(?:\\\\.|[^"\\\\])*")|#[^\r\n]*', "\\1", paste(.user_code, collapse = "\n"), perl = TRUE)
+  if (grepl("ggplot\\s*\\(\\s*(?!data\\s*=|mapping\\s*=|\\))[A-Za-z.]", arg_code, perl = TRUE)) {
+    fail("Write the data frame by name, `data = ...`, as in the examples.")
+  }
+  aes_at <- gregexpr("\\baes\\s*\\(", arg_code, perl = TRUE)[[1]]
+  if (aes_at[1] > 0 && !all(vapply(aes_at, function(p) grepl("mapping\\s*=\\s*$", substr(arg_code, 1, p - 1), perl = TRUE), logical(1)))) {
+    fail("Write each mapping by name, `mapping = aes(...)`, in `ggplot()` and in any layer that has its own `aes()`.")
+  }
+  if (grepl("\\baes\\s*\\(\\s*(?![A-Za-z_.]+\\s*=)[^)\\s]", arg_code, perl = TRUE)) {
+    fail("Name each aesthetic inside `aes()`, writing `x =`, `y =` or `fill =` before the variable it maps.")
+  }
   if (!is.data.frame(.result$data) || !"dem2p_percent" %in% names(.result$data)) {
     fail("Use **dem2p_percent** from the **counties** data frame for this plot.")
   }
@@ -1582,7 +1635,7 @@ Interval variables give you a wider set of descriptive tools because their value
 
 - **Histograms:** Use `geom_histogram()` in place of `geom_bar()`, with `fill` to set the bar color, `color = "white"` to add bar outlines, and `bins` or `binwidth` to control bin size.
 
-- **Reference lines:** Use `geom_vline()` to mark a statistic. Inside `aes()`, bare variable names work: `aes(xintercept = median(wage_growth, na.rm = TRUE))`. Outside `aes()`, use the full `data$variable` syntax. Fixed settings like `color` and `linetype` always go outside `aes()`. To label the line, add `annotate("text", x = ..., y = ..., label = ...)` --- use `counties$variable` inside `annotate()` since it does not inherit the data context from `ggplot()`.
+- **Reference lines:** Use `geom_vline()` to mark a statistic. Inside `aes()`, bare variable names work: `mapping = aes(xintercept = median(wage_growth, na.rm = TRUE))`. Outside `aes()`, use the full `data$variable` syntax. Fixed settings like `color` and `linetype` always go outside `aes()`. To label the line, add `annotate("text", x = ..., y = ..., label = ...)` --- use `counties$variable` inside `annotate()` since it does not inherit the data context from `ggplot()`.
 
 - **Box plots:** Map the variable to `y` rather than `x`, use `geom_boxplot()`, set `x = ""` inside `aes()` to give the box a single position, and set `x = NULL` inside `labs()` to remove the x-axis label.
 
