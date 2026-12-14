@@ -58,7 +58,7 @@ You will make mistakes as you work through these tutorials. R, like any coding l
 One rule applies throughout the series.
 
 ::: {.caution}
-**Use only the tools the tutorial has introduced.** Each graded exercise is practice with the functions, arguments, and approaches just taught, so stay within them and do not reach for functions from packages the tutorial does not load. The grader checks for the method being practiced, which means code that produces the requested result by other means may be rejected.
+**Use only the tools the tutorial has introduced.** Each exercise with a "Submit Answer" button is practice with the functions, arguments, and approaches just taught, so stay within them and do not reach for functions from packages the tutorial does not load. The grader checks for the method being practiced, which means code that produces the requested result by other means may be rejected.
 :::
 
 The point is to practice the method just introduced rather than to reach the answer by another route. If you are unsure whether something is permitted, check whether it has appeared in this or an earlier tutorial before using it --- which is where that running list of functions earns its keep.
@@ -110,7 +110,7 @@ gradethis::grade_this({
     if (!is.null(owner)) {
       gradethis::fail(paste0("`", nm, "` is a variable in **", owner, "**, not an object on its own. Inside `aes()` ggplot looks variables up in the data frame you passed to `data =`, so a bare name works there. Everywhere else --- `annotate()`, `paste0()`, a plain `mean()` --- R has to be told where to look: write `", owner, "$", nm, "`."))
     }
-    gradethis::fail(paste0("R cannot find anything called `", nm, "`. Check its spelling and capitalization, and check that it is a variable in the data frame your code names."))
+    gradethis::fail(paste0("R cannot find anything called `", nm, "`. If it is meant as text, such as a name, put it inside quotation marks. Otherwise, check its spelling and capitalization, and check that it is an object you created or a variable in the data frame your code names."))
   }
   fn <- regmatches(msg, regexec('could not find function "([^"]+)"', msg))[[1]]
   if (length(fn) == 2) {
@@ -225,7 +225,7 @@ The error says that the object **MY.FIRST.OBJECT** was not found. R is telling y
 
 ### Storing Character Strings as Objects
 
-To assign a string of characters to an object, you use quotation marks. Spaces are allowed inside the quotation marks. R will treat numbers as characters too if you enclose them in quotes --- watch what the second pair of lines below produces.
+To assign a string of characters to an object, you use quotation marks. Spaces are allowed inside the quotation marks. R will treat numbers as characters too if you enclose them in quotes --- watch what the second pair of lines below produces. R also accepts single quotation marks, as in `'Costa Rica'`, and you will see them in code written elsewhere. These tutorials use double quotation marks throughout, and the exercises that check your answers expect them.
 
 These four lines produce only two blocks of output. Every line that displays a value gets its own block, in the order the lines run --- and the assignment lines display nothing, just as you saw when you created **my.first.object**.
 
@@ -252,7 +252,7 @@ This error message is not particularly intuitive. It means R cannot apply arithm
 
 ## Functions
 
-Functions are very important in R. They can be used to perform a variety of tasks. **A [function]{.important-text} carries out a task and returns a result; most functions use one or more inputs.** Those inputs are called [arguments]{.important-text} --- the information you put inside the parentheses of a function so R knows what to do.
+**A [function]{.important-text} carries out a task and returns a result; most functions use one or more inputs.** Those inputs are called [arguments]{.important-text} --- the information you put inside the parentheses of a function so R knows what to do.
 
 In R, the syntax is generally `function_name(argument)`, where `function_name` is the name of the function. Some functions take no arguments, some take one argument, and others take several arguments. When there is more than one argument, they are separated by a comma. Omitting a required comma or having unbalanced parentheses are common sources of error.
 
@@ -287,7 +287,7 @@ grade_this({
   if (!grepl("sqrt\\s*\\(", code_no_comments)) {
     fail("Make sure you are using the `sqrt()` function.")
   }
-  if (!grepl("sqrt\\s*\\(\\s*4\\s*\\)", code_no_comments)) {
+  if (!grepl("sqrt\\s*\\(\\s*(x\\s*=\\s*)?4\\s*\\)", code_no_comments)) {
     fail("Use `sqrt()` to calculate the square root of 4.")
   }
   if (!is.numeric(.result) || length(.result) != 1) {
@@ -369,6 +369,21 @@ class(___)
 class(___)
 ```
 
+```{r classes-determine-types-error-check}
+grade_this({
+  err <- if (exists(".error") && inherits(.error, "condition")) .error else .result
+  msg <- if (inherits(err, "condition")) conditionMessage(err) else ""
+  if (grepl("passed to 'sqrt'", msg)) {
+    fail("`class(sqrt())` tells R to run `sqrt()` first, and with nothing inside its parentheses `sqrt()` stops with an error. Write `class(sqrt)`, with no parentheses after `sqrt`.")
+  }
+  obj <- regmatches(msg, regexec("object '([^']+)' not found", msg))[[1]]
+  if (length(obj) == 2) {
+    fail(paste0("R cannot find anything called `", obj[2], "`. Check its spelling and capitalization: the two objects are **my.first.object** and **another.object**."))
+  }
+  fail(paste0("Your code stopped with an error, so it could not be checked. R's message was: ", msg, ". Check that each `class()` call has one object inside its parentheses."))
+})
+```
+
 ```{r classes-determine-types-check}
 grade_this({
   code <- paste(.user_code, collapse = "\n")
@@ -446,7 +461,7 @@ grade_this({
     fail("Your vector should contain numbers, not character strings.")
   }
   if (length(.result) != 5) {
-    fail("Your vector should contain exactly 5 numbers.")
+    fail(paste0("Your vector has ", length(.result), " values. It should contain exactly 5 numbers, separated by commas."))
   }
   pass("Good start! Your vector has five elements, each accessible by index position.")
 })
@@ -517,22 +532,25 @@ grade_this({
     fail("Make sure you display **dem.pres.vote.share** by typing its name on the last line so the grader can check it.")
   }
 
+  if (is.character(.result)) {
+    fail("Your values are stored as text. Remove the quotation marks: a number inside quotation marks is a character string, not a number.")
+  }
   if (!is.numeric(.result)) {
     fail("Your result should be a numeric vector.")
   }
-
   if (length(.result) != 12) {
-    fail("Your vector should contain 12 values, one per election from 1980 to 2024.")
+    fail(paste0("Your vector has ", length(.result), " values. It should contain 12, one per election from 1980 to 2024."))
   }
-
   if (any(is.na(.result))) {
     fail("Your vector contains NA. Check that each vote share is typed as a number.")
   }
-
+  if (all(abs(.result / 100 - correct_vals) <= 0.001)) {
+    fail("Your values are percentages. Type the vote shares as they appear in the table, as proportions such as 0.448.")
+  }
   wrong_pos <- which(abs(.result - correct_vals) > 0.001)
   if (length(wrong_pos) > 0) {
     fail(paste0("Check your value at position ", wrong_pos[1],
-                " --- that corresponds to the ", 1979 + wrong_pos[1] * 4,
+                " --- that corresponds to the ", 1976 + wrong_pos[1] * 4,
                 " election."))
   }
 
@@ -595,8 +613,13 @@ grade_this({
   if (length(.result) != 6) {
     fail("Your vector should contain exactly 6 names.")
   }
+  if (any(grepl(" ", trimws(.result)))) {
+    fail("Use last names only, such as \\\"Carter\\\", not full names.")
+  }
   if (!identical(.result, correct_vals)) {
-    fail("The names do not match. Check spelling and order against the table.")
+    wrong <- which(.result != correct_vals)[1]
+    fail(paste0("Check the name at position ", wrong, " --- the ", 1980 + 4 * (wrong - 1),
+                " election. It must match the last name in the table exactly, including capitalization."))
   }
   pass("Correct! Notice that Clinton appears twice --- Bill Clinton ran in both 1992 and 1996, and a vector holds a repeated value as readily as a unique one.")
 })
@@ -648,8 +671,13 @@ grade_this({
   if (length(.result) != 6) {
     fail("Your vector should contain exactly 6 names.")
   }
+  if (any(grepl(" ", trimws(.result)))) {
+    fail("Use last names only, such as \\\"Kerry\\\", not full names.")
+  }
   if (!identical(.result, correct_vals)) {
-    fail("The names do not match. Check spelling and order against the table.")
+    wrong <- which(.result != correct_vals)[1]
+    fail(paste0("Check the name at position ", wrong, " --- the ", 2004 + 4 * (wrong - 1),
+                " election. It must match the last name in the table exactly, including capitalization."))
   }
   pass("Right! Notice that Obama appears twice and Clinton once --- Barack Obama won in 2008 and 2012, and Hillary Clinton ran in 2016.")
 })
@@ -697,6 +725,10 @@ grade_this({
   }
   if (!grepl("c\\s*\\(", code_no_comments)) {
     fail("Make sure you are using `c()` to combine the two vectors.")
+  }
+  if (!grepl("first\\.6\\.candidates", code_no_comments) ||
+      !grepl("last\\.6\\.candidates", code_no_comments)) {
+    fail("Combine **first.6.candidates** and **last.6.candidates** by name inside `c()`, rather than typing the names again.")
   }
   if (!grepl("dem\\.candidates\\s*$", trimws(code_no_comments))) {
     fail("Make sure you display **dem.candidates** by typing its name on the last line so the grader can check it.")
@@ -767,7 +799,7 @@ grade_this({
   }
 
   if (!is.numeric(.result)) {
-    fail("You should be extracting a numeric value.")
+    fail("You should be extracting a numeric value from **dem.pres.vote.share**.")
   }
 
   if (length(.result) != 1) {
@@ -986,6 +1018,9 @@ grade_this({
     fail("The first value should be 0 since you are comparing 1980 to itself.")
   }
 
+  if (isTRUE(all.equal(.result, -expected, tolerance = 0.001))) {
+    fail("Your values have the right size but the wrong sign: you subtracted each election from 1980. Put **dem.pres.vote.share** first and subtract the 1980 value from it.")
+  }
   if (!isTRUE(all.equal(.result, expected, tolerance = 0.001))) {
     fail("Your values do not look right. Make sure you are subtracting the 1980 value from every element.")
   }
@@ -993,6 +1028,8 @@ grade_this({
   pass("Correct! Positive values mean the candidate did better than Carter in 1980; negative values mean worse.")
 })
 ```
+
+Some differences matter only for their size, not their direction. The `abs()` function returns the absolute value of a number, or of each element of a numeric vector, removing any negative sign: `abs(-0.055)` returns `0.055`, and `abs(compared.to.1980)` would return the size of each election's difference from 1980 without saying whether the Democratic vote share was higher or lower. You will use it later in this tutorial to calculate margins of victory, where the size of the gap matters and not which party had the larger share.
 
 ## Modifying Vectors
 
@@ -1081,7 +1118,7 @@ grade_this({
   }
 
   if (any(.result == "Clinton", na.rm = TRUE)) {
-    fail("You still have entries that say only \"Clinton\". Make sure you replaced all three with full names.")
+    fail("You still have entries that say only \\\"Clinton\\\". Make sure you replaced all three with full names.")
   }
 
   if (!identical(.result, expected)) {
@@ -1104,11 +1141,10 @@ Now that you have worked with vectors, you are ready for a few functions that su
 * `range()`: returns a two-element vector containing the minimum and maximum values --- not a single "range" number, but both endpoints together.
 * `mean()`: returns the arithmetic mean.
 * `sum()`: returns the sum of all values.
-* `abs()`: returns the absolute value of a number or each element of a numeric vector, removing any negative sign.
 
 **Run and observe 22: Use summary functions**
 
-This exercise runs seven expressions, so you will get seven blocks of output in the same order. Read them one at a time:
+This exercise runs six expressions, so you will get six blocks of output in the same order. Read them one at a time:
 
 ```{r functions-summary-stats, exercise=TRUE, exercise.cap="Run and observe 22"}
 length(dem.candidates)
@@ -1117,10 +1153,9 @@ max(dem.pres.vote.share)
 range(dem.pres.vote.share)
 mean(dem.pres.vote.share)
 sum(dem.pres.vote.share) / length(dem.pres.vote.share)
-abs(-0.055)
 ```
 
-The last two expressions are worth noting. The second-to-last shows that the mean can also be calculated by hand as the sum of all values divided by the number of values --- it should match the `mean()` output just above it. The final expression shows that `abs()` removes the negative sign: `-0.055` and `0.055` both return `0.055`. This is useful any time you need a difference but do not care about direction, such as a margin of victory. Notice also that `range()` returns two numbers --- the minimum and maximum --- not a single value.
+The last expression is worth noting. It calculates the mean by hand, as the sum of all values divided by the number of values, and it should match the `mean()` output just above it. Notice also that `range()` returns two numbers --- the minimum and maximum --- not a single value.
 
 ### Default Values and Named Arguments
 
@@ -1320,12 +1355,12 @@ You can add [comments]{.important-text} to your code using the `#` symbol. Anyth
 
 ```{r comments-demo, exercise=TRUE, exercise.cap="Run and observe 30"}
 # Calculate the mean Democratic vote share across all elections
-mean(dem.pres.vote.share, na.rm = TRUE)
+mean(dem.pres.vote.share)
 ```
 
-Notice that the comment line is ignored entirely and only the `mean()` call produces output. Since this vector has no missing values, the result is the same whether or not you include `na.rm = TRUE`. When a vector does have missing values, `mean()` will return `NA` unless you use `na.rm = TRUE`. Just be clear about what the result then describes: the mean among the values that are present, not among all of them.
+Notice that the comment line produces no output: R skips it entirely and runs only the `mean()` call. A comment can also follow code on the same line, as in `mean(dem.pres.vote.share)  # Democratic mean`, and R runs everything up to the `#`.
 
-## Check Your Understanding
+## Putting It Together
 
 The following exercises combine concepts you have learned throughout this tutorial. Take your time and think through each problem step by step. You have seen all of the pieces already; the work now is deciding how to put them together.
 
@@ -1375,9 +1410,7 @@ grade_this({
     fail("Make sure you are using **dem.pres.vote.share** in your calculation rather than typing the values manually.")
   }
 
-  if (!grepl("1\\s*-\\s*dem\\.pres\\.vote\\.share", code_no_comments)) {
-    fail("Your calculation does not have the right form. In a two-party race, what must the two shares add up to?")
-  }
+
 
   if (!grepl("rep\\.pres\\.vote\\.share\\s*$", trimws(code_no_comments))) {
     fail("Make sure you display **rep.pres.vote.share** by typing its name on the last line so the grader can check it.")
@@ -1394,6 +1427,9 @@ grade_this({
     fail("Your vector should have 12 values, one for each election.")
   }
 
+  if (isTRUE(all.equal(.result, -expected, tolerance = 0.001))) {
+    fail("Your values are negative: you subtracted 1 from the Democratic share. Subtract the Democratic share from 1 instead.")
+  }
   if (!isTRUE(all.equal(.result, expected, tolerance = 0.001))) {
     fail("Your values do not look right. Check what the two vote shares must sum to in a two-party race.")
   }
@@ -1547,7 +1583,9 @@ grade_this({
     fail("Your vector should contain 12 names, one for each election from 1980 to 2024.")
   }
   if (!identical(.result, expected)) {
-    fail("Some names do not match. Check spelling and order against the election table.")
+    wrong <- which(.result != expected)[1]
+    fail(paste0("Check the name at position ", wrong, " --- the ", 1980 + 4 * (wrong - 1),
+                " election. It must match the name in the list above exactly, including capitalization."))
   }
   pass("Right! Notice that Trump appears three times --- the only candidate in this set to run in three consecutive elections.")
 })
@@ -1678,7 +1716,9 @@ grade_this({
 })
 ```
 
-The remaining questions ask you to step back from writing code and think about what R is actually doing. In each one the code runs without an error --- the problem is that the result is not what it appears to be.
+## Check Your Understanding
+
+These questions ask you to step back from writing code and think about what R is actually doing. In each one the code runs without an error --- the problem is that the result is not what it appears to be.
 
 Start with what happens when a variable is stored in a form that does not match what you want to do with it.
 
