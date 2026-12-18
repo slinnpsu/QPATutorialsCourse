@@ -7,7 +7,7 @@
 qpa_launch(tutorial = NULL)
 }
 \arguments{
-\item{tutorial}{A number (1-21) or a name matching part of the tutorial
+\item{tutorial}{A number (1-20) or a name matching part of the tutorial
 folder name (e.g., "bivariateCat", "regression", "logit"). Omit it to
 print the list of tutorials.}
 }

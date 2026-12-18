@@ -7,7 +7,7 @@
 #' Called with no argument, prints the list of all tutorials grouped by topic,
 #' with the title and description of each taken from the tutorial itself.
 #'
-#' @param tutorial A number (1-21) or a name matching part of the tutorial
+#' @param tutorial A number (1-20) or a name matching part of the tutorial
 #'   folder name (e.g., "bivariateCat", "regression", "logit"). Omit it to
 #'   print the list of tutorials.
 #'
@@ -81,14 +81,13 @@ qpa_tutorial_dirs <- function() {
     "11-hypothesisConfidence",
     "12-HypTestTwoCat",
     "13-HypTestOneCatOneInt",
-    "14-HypTestsTwoInterval",
-    "15-regressionSimple",
-    "16-regressionMultiple",
-    "17-regressionPredictions",
-    "18-regressionInteractions",
-    "19-regressionPredictionsInteractions",
-    "20-logit",
-    "21-logitPredictions"
+    "14-regressionSimple",
+    "15-regressionMultiple",
+    "16-regressionPredictions",
+    "17-regressionInteractions",
+    "18-regressionPredictionsInteractions",
+    "19-logit",
+    "20-logitPredictions"
   )
 }
 
@@ -103,9 +102,9 @@ qpa_tutorial_blocks <- function() {
     list(name = "Working in R",              first =  1, last =  2, needs = NULL),
     list(name = "Describing one variable",   first =  3, last =  6, needs = "1-2"),
     list(name = "Describing a relationship", first =  7, last =  9, needs = "3-6"),
-    list(name = "Statistical inference",     first = 10, last = 14, needs = "3-9"),
-    list(name = "Regression",                first = 15, last = 19, needs = "6, 9, 10-11"),
-    list(name = "Logistic regression",       first = 20, last = 21, needs = "15-16")
+    list(name = "Statistical inference",     first = 10, last = 13, needs = "3-9"),
+    list(name = "Regression",                first = 14, last = 18, needs = "6, 9, 10-11"),
+    list(name = "Logistic regression",       first = 19, last = 20, needs = "14-15")
   )
 }
 

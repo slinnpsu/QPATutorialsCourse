@@ -4,9 +4,9 @@
 #
 # WHAT THIS PRODUCES
 # ------------------
-#   inst/tutorials/16-regressionMultiple/images/spurious.png
-#   inst/tutorials/16-regressionMultiple/images/correlated.png
-#   inst/tutorials/18-regressionInteractions/images/conditional.png
+#   inst/tutorials/15-regressionMultiple/images/spurious.png
+#   inst/tutorials/15-regressionMultiple/images/correlated.png
+#   inst/tutorials/17-regressionInteractions/images/conditional.png
 #
 # The diagram definitions below are unchanged from the version that produced
 # the images currently in the package, so re-running this reproduces them
@@ -14,12 +14,12 @@
 #
 # WHY THE PATHS CHANGED
 # ---------------------
-# An earlier version of this script wrote conditional.png to
-# "17-regressionInteractions". Interactions became tutorial 18 when the
-# tutorials were split and renumbered, so the file went to a folder no
-# tutorial reads, and T18's include_graphics() call has been erroring on a
-# missing image ever since. If the tutorials are renumbered again, the three
-# paths below are what must follow.
+# The output folders follow the tutorial numbering. When the correlation-test
+# tutorial was removed for the Spring 2027 release, Multiple Regression moved
+# from 16 to 15 and Interactions from 18 to 17, and these paths moved with
+# them. (An earlier version of the script had written conditional.png to a
+# folder no tutorial read after a previous renumbering.) If the tutorials are
+# renumbered again, the three paths below are what must follow.
 #
 # WHY NOT MERMAID
 # ---------------
@@ -67,10 +67,10 @@ if (!dir.exists("inst")) {
   stop("Run this from the package root (the folder holding DESCRIPTION).")
 }
 
-out_dir_16 <- "inst/tutorials/16-regressionMultiple/images"
-out_dir_18 <- "inst/tutorials/18-regressionInteractions/images"
-dir.create(out_dir_16, recursive = TRUE, showWarnings = FALSE)
-dir.create(out_dir_18, recursive = TRUE, showWarnings = FALSE)
+out_dir_15 <- "inst/tutorials/15-regressionMultiple/images"
+out_dir_17 <- "inst/tutorials/17-regressionInteractions/images"
+dir.create(out_dir_15, recursive = TRUE, showWarnings = FALSE)
+dir.create(out_dir_17, recursive = TRUE, showWarnings = FALSE)
 
 ## Render a grViz diagram to PNG via a temporary SVG.
 ## The width and height set the raster size; the tutorials scale the result
@@ -125,7 +125,7 @@ d1 <- grViz(paste0("
     X2 -> Y
   }
 "))
-save_png(d1, "spurious.png", list(out_dir_16))
+save_png(d1, "spurious.png", list(out_dir_15))
 
 # --- Diagram 2: Multiple correlated causes (T16) ---
 d2 <- grViz(paste0("
@@ -141,7 +141,7 @@ d2 <- grViz(paste0("
     X2 -> Y
   }
 "))
-save_png(d2, "correlated.png", list(out_dir_16))
+save_png(d2, "correlated.png", list(out_dir_15))
 
 # --- Diagram 3: Conditional relationship (T18) ---
 d3 <- grViz(paste0("
@@ -157,6 +157,6 @@ d3 <- grViz(paste0("
               fontcolor = '#1d4e89', fontsize = 11]
   }
 "))
-save_png(d3, "conditional.png", list(out_dir_18))
+save_png(d3, "conditional.png", list(out_dir_17))
 
 cat("\nDone. Reinstall the package to make the images available to the tutorials.\n")
