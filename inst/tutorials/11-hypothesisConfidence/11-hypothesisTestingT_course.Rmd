@@ -1,39 +1,41 @@
 ---
-title: "Hypothesis Testing and Confidence Intervals"
+title: "Hypothesis Testing"
 tutorial:
   id: "11-Hypothesis-Testing-CI"
-  version: "1.0.0"
+  version: "2.0.0"
 output:
   QPATutorialsCourse::qpa_tutorial:
     progressive: true
     allow_skip: true
 runtime: shiny_prerendered
 description: >
-  Null and alternative hypotheses, p-values, the decision rule, and confidence intervals.
+  The logic of hypothesis testing, p-values and the decision rule, statistical significance and substantive importance, the connection between confidence intervals and hypothesis tests, and one-sample tests of proportions and means in R.
 ---
 
 ## Overview {#main-content}
 
-Every empirical claim faces the same question: could the pattern have arisen even if nothing systematic were producing it? A difference between two groups, a correlation, a shift between two elections --- any of these can turn up even when there is no systematic relationship in whatever you are trying to learn about. The question is not settled by how large the pattern looks. It is settled by asking how often something at least that large would turn up if nothing systematic were going on, and deciding what answer would be surprising enough to act on.
+A week before an election, a poll of 800 likely voters finds the challenger ahead, 52% to 48%. Her campaign announces that she is winning. Her opponent's campaign says the race is tied. Both campaigns are looking at the same poll. A four-point lead in a sample of 800 voters could reflect a real lead among all voters, or it could be a gap that random sampling often produces when the race is in fact tied. The poll alone does not tell us which.
 
-This tutorial covers the two standard ways of answering that. A hypothesis test states a null claim of no relationship, works out how likely the observed result would be if that claim were true, and applies a decision rule. A confidence interval uses the same reasoning to report a range of plausible values for an unknown quantity, given what you observed and how much it could have varied. The two are more closely connected than they first appear, and seeing why is much of the point. Tutorial 10 supplies what both depend on --- sampling variation, the sampling distribution, and the standard error. That machinery was built for data drawn as a sample, but the reasoning is not confined to that case. The last section of this tutorial takes up what changes, and what does not, when your data cover every case there is.
+We face the same question whenever we compare groups or look for a relationship. Countries with proportional electoral systems have, on average, a higher percentage of women in their legislatures than countries with majoritarian systems. Turnout is higher where voting is compulsory. Urban residents support stricter gun laws more than rural residents do. In each case, the data show the difference we expected. What the data do not show by themselves is how compelling that evidence is. Had the poll interviewed a different 800 voters, the challenger's lead could have been larger, smaller or absent. In the same way, a difference between groups can appear in the data even when there is no relationship at all.
+
+Hypothesis testing provides a way to evaluate the strength of that evidence. In this tutorial, you will learn the logic of hypothesis testing, how to interpret test results, and how hypothesis tests are connected to confidence intervals. You will also conduct hypothesis tests for proportions and means using R.
 
 In this tutorial you will learn to:
 
-* State null and alternative hypotheses for a research question, and tell a one-sided alternative from a two-sided one
-* Explain why we test the null hypothesis rather than the alternative
-* Interpret a p-value correctly and identify common misconceptions
-* Apply the decision rule to reject or fail to reject the null hypothesis
-* Construct and interpret a confidence interval
+* State null and alternative hypotheses and distinguish one-tailed from two-tailed tests
+* Explain the logic of hypothesis testing and the role of the null distribution
+* Explain how standard errors affect the strength of statistical evidence
+* Interpret p-values and apply the decision rule
+* Distinguish Type I and Type II errors and explain why hypothesis tests limit the probability of a Type I error
+* Distinguish statistical significance from substantive importance
 * Explain the connection between confidence intervals and hypothesis tests
-* Decide whether inference is needed when your data cover every case in a population
+* Apply the five-step hypothesis testing procedure
+* Use R to conduct and interpret one-sample tests of proportions and means
 
 ```{r setup, include=FALSE}
 library(learnr)
 library(dplyr)
 library(ggplot2)
-library(moderndive)
-library(purrr)
 library(gradethis)
 # Okabe-Ito, black left out so the same order serves fills and lines alike:
 # a boxplot draws its median and whiskers in black, and a black fill hides them.
@@ -104,74 +106,83 @@ knitr::opts_chunk$set(error = TRUE)
 options(lifecycle_verbosity = "quiet")
 options(cli.num_colors = 1)
 
-data("bowl", package = "moderndive")
+data("ipu", package = "QPATutorialsCourse")
 ```
 
-## The Logic of Statistical Hypothesis Testing
 
-Most research questions ask something a precise estimate alone cannot answer: is the pattern in my data systematic, or could it have arisen even if nothing systematic were producing it? A [hypothesis test]{.important-text} answers that question by evaluating two competing explanations for an observed result. The [null hypothesis]{.important-text} ($H_0$) is the specific benchmark claim the test evaluates. Most often it states that nothing is going on --- no relationship, no difference, no effect at all --- but it can name any particular value for the quantity being tested, as it will later in this tutorial when the benchmark is a mean of 50. The [alternative hypothesis]{.important-text} ($H_A$) states the competing possibility the research question asks you to assess.
+## The Logic of Hypothesis Testing
 
-### A Motivating Example: Can Sarah Solve Problems?
-
-In the 1970s, psychologist David Premack conducted a series of experiments with a chimpanzee named Sarah to investigate whether chimpanzees could reason about cause and effect. In one experiment, Sarah was shown a series of short videos depicting a human actor struggling with a problem --- a locked box, a disconnected hose, a shivering figure near a cold stove. After each video, she was shown two photographs: one depicting the correct solution to the problem and one depicting an incorrect or irrelevant action. Sarah chose the photograph she thought showed the solution.
+In the 1970s, psychologist David Premack conducted a series of experiments with a chimpanzee named Sarah to investigate whether chimpanzees could reason about cause and effect. In one experiment, Sarah was shown a series of short videos of a human actor struggling with a problem: a locked box, a disconnected hose, a shivering figure near a cold stove. After each video, she was shown two photographs, one depicting the correct solution and one depicting an incorrect or irrelevant action. Sarah chose the photograph she thought showed the solution.
 
 Sarah got 7 out of 8 problems correct.
 
 This result is striking, but it raises an immediate question: could Sarah have gotten 7 out of 8 simply by guessing? After all, with two choices on each trial, a chimp choosing randomly would be expected to get about 4 right by chance. Seven out of eight is better than expected --- but is it surprisingly better, or the kind of result a lucky guesser might produce?
 
-The stakes of the answer matter. If Sarah was just guessing, her performance tells us nothing about chimpanzee cognition. If she was genuinely reasoning about cause and effect, this is evidence of a remarkable cognitive ability. We need a principled way to decide which explanation the data support.
+The answer matters. If a result like hers is common among guessers, her performance gives no reason to think she was doing anything but guessing. If it is rare, guessing becomes an implausible explanation, and researchers have reason to investigate how she chose. A test can tell us whether guessing is a plausible explanation for her performance. It cannot tell us which ability, if any, produced her correct answers.
 
-Formally:
+This is the reasoning behind a [hypothesis test]{.important-text}: we evaluate a claim about a parameter by asking how surprising our observed result would be if that claim were true. For Sarah, the claim is that she was guessing, and the observed result is seven correct answers out of eight.
 
-- **Null hypothesis** ($H_0$): Sarah was guessing. The probability of a correct answer on each trial is 0.5, like a fair coin flip. Expected correct answers: 4 out of 8.
-- **Alternative hypothesis** ($H_A$): Sarah can solve problems and does better than chance. The probability of a correct answer is greater than 0.5.
+### Null and Alternative Hypotheses
 
-This alternative is [one-sided]{.important-text}: it predicts a direction, that Sarah does better than chance, so only results above 4 out of 8 count as evidence against the null. A [two-sided]{.important-text} alternative would say only that her probability of a correct answer differs from 0.5, so results far below 4 out of 8 would count against the null as well. Which kind of alternative you state follows from the research question, and it decides whether unusually high results, unusually low results, or both count as evidence against the null.
+A hypothesis test begins with two competing claims, and both are always stated in terms of a parameter, never a statistic. We already know the statistic: for Sarah, the proportion of her eight answers that were correct is 7/8 = 0.875, and there is nothing uncertain about it. What we do not know is the parameter, the probability that she chooses the correct photograph. A hypothesis test uses the statistic we observe as evidence about the parameter we cannot observe.
 
-Notice where the probabilities in this test come from. Nobody drew Sarah at random from a population of chimpanzees, and the test says nothing about chimpanzees in general. The 0.5 comes from the null hypothesis itself --- from what guessing would look like on a two-choice trial. That is the general pattern: a hypothesis test needs a specific claim precise enough to say what results it would produce, and the probabilities follow from that claim. Sometimes the claim is about a population you sampled from. Here it is about a process, and the reasoning works the same way.
+The [null hypothesis]{.important-text} $(H_0)$ is the claim the test evaluates, and it provides the benchmark against which we judge the observed result. Many null hypotheses state that there is no relationship, no difference or no effect, but a null hypothesis can also state some other particular value of the parameter. The [alternative hypothesis]{.important-text} $(H_A)$ states the competing claim, the possibility that the research question asks us to assess. You may also see the alternative hypothesis written as $H_1$ or $H_a$. For Sarah, we write the parameter as $\pi$, the probability that she chooses the correct photograph on a trial:
+
+- **Null hypothesis** $(H_0: \pi = 0.5)$: Sarah was guessing. The probability of a correct answer on each trial is 0.5, like a fair coin flip. Expected correct answers: 4 out of 8.
+- **Alternative hypothesis** $(H_A: \pi > 0.5)$: Sarah does better than guessing. The probability of a correct answer is greater than 0.5.
+
+Premack wanted to know whether Sarah could reason about cause and effect. If she could, she would choose the correct photograph more often than a guesser would, so his question predicts a direction: $\pi$ greater than 0.5. An alternative that specifies a direction is [one-tailed]{.important-text}. A [two-tailed]{.important-text} alternative states only that the parameter differs from the value in the null hypothesis, in either direction. For Sarah, it would be $H_A: \pi \neq 0.5$, which would fit a different question: whether her choices differ from guessing at all, including the possibility that she systematically chooses the wrong photograph. You will also see these called one-sided and two-sided alternatives; the terms mean the same thing. The research question determines which alternative we state, and we state it before we look at the results.
 
 ### Why We Test the Null and Not the Alternative
 
-You might wonder: why frame the test around the null hypothesis rather than directly assessing the alternative you actually care about? The standard hypothesis test is framed around the null because the null gives a specific benchmark against which to evaluate the observed result. When the null is that Sarah is guessing, each trial has exactly a 50% chance of success --- that lets us construct the distribution of results we would expect under the null and ask how surprising her actual result would be. The alternative --- that she performs better than chance --- includes many possible levels of ability and does not provide one single benchmark distribution. So we ask the question the null makes answerable: how surprising is this result if the null were true?
+If we want to find out whether Sarah performs better than chance, why don't we begin by assuming that she does? The difficulty is that the alternative hypothesis says only that $\pi$ is greater than 0.5. It does not say how much greater. If $\pi$ were 0.60, Sarah would typically get about five of eight correct; if it were 0.80, she would typically get six or seven. Each value of $\pi$ produces a different distribution of outcomes, and the alternative does not tell us which one to use.
 
-This also explains the asymmetry in how we state conclusions. Rejecting the null means the data are inconsistent with the precise null claim --- the result would be very rare if nothing were going on. Failing to reject does not prove the null true or confirm the alternative; it simply means the data are not surprising enough under the null to rule it out.
+The null hypothesis does. It specifies a single value, $\pi = 0.5$, which allows us to determine how often a guessing chimp would do at least as well as Sarah did. If a guesser would often get seven or eight correct, Sarah's performance is not compelling evidence against guessing. If a guesser would rarely do so, her performance is evidence against guessing.
 
-**Practice 1: Reasoning before the simulation**
+**Practice 1: What do we need to know?**
 
 ```{r q-sarah-prior, echo=FALSE}
 question(
-  "Before doing any calculation, 7 out of 8 correct answers seems like strong performance. But a skeptic says: 'You could get 7 out of 8 by luck --- it happens.' How should you respond to this argument?",
-  correct = "Right. Before you can read a result you need to know how often chance alone would produce it.",
+  "Sarah answered 7 of 8 questions correctly. Before we can decide whether her performance provides compelling evidence against the hypothesis that she was guessing, what do we need to know?",
+  correct = "Right. Sarah's result can be judged only against the results a guesser would produce.",
   answer(
-    "The skeptic is right. Any result is possible by chance, so we can never conclude Sarah was doing anything other than guessing.",
-    message = "Any result is possible by chance, but some are far less likely than others under the null. The question is how probable 7 out of 8 is for a guesser, not whether it is possible."
-  ),
-  answer(
-    "The skeptic has a point. We need to know how often chance alone gives 7 or more out of 8 before we can read Sarah's result.",
+    "How often a guessing chimpanzee would get seven or eight of the eight questions correct.",
     correct = TRUE,
-    message = "Chance is possible, so the next step is to measure how likely it is. That means placing Sarah's result among the outcomes a guessing chimp would produce."
+    message = "If a guesser would often do as well as Sarah, her score is not compelling evidence against guessing. If a guesser would rarely do so, it is. Working out how often is the next step."
   ),
   answer(
-    "The skeptic is wrong. Seven out of eight is obviously too good to be luck, so no further analysis is needed.",
-    message = "Intuition can mislead, especially with only eight trials. Whether 7 out of 8 is surprising has to be measured."
+    "How many questions a chimpanzee that can reason about cause and effect would answer correctly.",
+    message = "The alternative hypothesis does not say how much better than guessing Sarah would do, so it does not give a single benchmark against which to judge Sarah's score. The null hypothesis does."
   ),
   answer(
-    "The skeptic is technically right but it does not matter. Sarah got 7 of 8, and that score is enough to show she was not guessing.",
-    message = "A score cannot be read without knowing how often chance alone produces it. That comparison is what the calculation supplies."
+    "Whether seven of eight correct answers is more than the four a guesser would be expected to get.",
+    message = "Seven is more than four, but a guesser does not always get exactly four. The question is how often a guesser would get seven or eight."
+  ),
+  answer(
+    "The probability that Sarah was guessing, given that she answered seven of eight questions correctly.",
+    message = "A test does not give the probability that the null hypothesis is true. It asks how often a guesser would produce a result like Sarah's."
   ),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "Can we simply decide 7 out of 8 is too good to be luck without any calculation? Can we decide it must be luck without any calculation? What do we actually need to know?"
+  try_again = "The null hypothesis says Sarah was guessing. What would we need to know about guessers before we could say whether her score is unusual for one?"
 )
 ```
 
-### Simulating the Null Distribution
+## How Do We Conduct a Hypothesis Test?
 
-To determine how surprising Sarah's result is, we simulate what would happen if the null hypothesis were true --- if Sarah were guessing on every trial. We use `rbinom()` to do this. `rbinom(n = 1000, size = 8, prob = 0.5)` generates 1,000 random draws from a binomial distribution. Think of each draw as one simulated set of 8 trials for a guessing chimp: `size = 8` sets the number of trials, and `prob = 0.5` sets the probability of a correct answer under the null. The simulation treats the eight guesses as separate coin flips: a guess on one trial has no bearing on any other. Running this 1,000 times gives us a picture of the full range of outcomes we would expect from a chimp that is purely guessing. We divide by 8 to express each result as a proportion and mark Sarah's actual result of 7/8 with a vertical reference line. The line before the plot counts the simulated chimps that got 7 or more correct --- that is, did at least as well as Sarah --- and divides by 1,000 to give the proportion of them.
+To evaluate Sarah's performance, we need to know how often a guessing chimpanzee would answer seven or eight of the eight questions correctly. We can use R to simulate the results of a thousand such experiments. This allows us to see how unusual Sarah's performance would be if she were guessing.
+
+### The Null Distribution
+
+If Sarah is guessing, she chooses each photograph at random. Each answer then has a 0.5 probability of being correct, whatever she chose on the other questions, so her eight answers are like eight flips of a coin.
+
+A single set of eight flips cannot show how often seven or eight correct answers occur, so we simulate 1,000 sets of eight guesses and calculate the proportion of correct answers in each. Tutorial 10 does something similar with a bowl of red and white balls, drawing 1,000 random samples and calculating the proportion of red balls in each. There, the proportions vary because each sample contains different balls. Here, they vary because if we asked Sarah the same eight questions again, her answers might very well change. This is an example of process uncertainty. Because every simulated set of guesses assumes the null hypothesis is true, the 1,000 proportions approximate the [null distribution]{.important-text}: the sampling distribution of a statistic if the null hypothesis were true.
+
+The code below uses `rbinom()` to carry out the simulation. It then counts the simulated experiments in which the chimpanzee did at least as well as Sarah, answering seven or eight questions correctly. The figure after the code shows the distribution of the 1,000 proportions.
 
 **Run and observe 2: Simulate the null distribution**
 
-```{r ex-sarah-sim, exercise=TRUE, exercise.cap="Run and observe 2", fig.alt="Histogram of the proportion correct across 1,000 simulated sets of 8 coin-flip guesses, with proportion correct on the x-axis and frequency on the y-axis. The bars rise to a peak of about 280 just below 0.5 and fall away on both sides, running from about 35 at the lowest proportions to about 25 in the 0.75 to 0.875 bin and almost nothing beyond. A vertical reference line marks Sarah's result at 0.875, out at the right-hand edge with very little of the distribution past it."}
+```{r ex-sarah-sim, exercise=TRUE, exercise.cap="Run and observe 2"}
 set.seed(42)
 sarah_null <- tibble(
   replicate    = 1:1000,
@@ -179,27 +190,45 @@ sarah_null <- tibble(
   prop_correct = correct / 8
 )
 
-sum(sarah_null$correct >= 7) / 1000
-
-ggplot(data = sarah_null, mapping = aes(x = prop_correct)) +
-  geom_histogram(binwidth = 0.125, boundary = 0,
-                 color = "white", fill = "#0072B2") +
-  geom_vline(xintercept = 7/8, color = "#D55E00",
-             linewidth = 1.2) +
-  labs(title = "Null Distribution: Outcomes for a Guessing Chimp",
-       subtitle = "1,000 simulated sets of 8 trials; the reference line marks Sarah's result",
-       x = "Proportion Correct",
-       y = "Frequency")
+sum(sarah_null$correct >= 7)
 ```
 
-The histogram shows the full range of outcomes a guessing chimp would produce across 1,000 experiments. The center of the distribution reflects the expected result under the null. Use this picture to decide where Sarah's result, marked by the reference line, falls relative to what we would expect from a guesser. The number printed above the plot is the proportion of the simulated chimps that did at least as well as Sarah; the next section gives it a name.
+```{r sarah-null-plot, echo=FALSE, warning=FALSE, message=FALSE, fig.width=8, fig.height=5, fig.alt="Bar plot of the proportion correct across 1,000 simulated sets of 8 guesses. The horizontal axis shows the nine possible results, each labeled with its proportion and its number correct, from 0.000 (0 of 8) to 1.000 (8 of 8); the vertical axis shows the number of simulated experiments. The bars rise from 9 experiments at 0 of 8 to a peak of 276 at 4 of 8, then fall to 118 at 6 of 8. The bars for 7 of 8 and 8 of 8 are highlighted in a different color and labeled 24 and 2: the experiments in which the chimp did at least as well as Sarah."}
+set.seed(42)
+sarah_null <- tibble(
+  replicate    = 1:1000,
+  correct      = rbinom(n = 1000, size = 8, prob = 0.5),
+  prop_correct = correct / 8
+)
+bar_counts <- sarah_null |>
+  count(correct, prop_correct) |>
+  mutate(as_good = correct >= 7)
+
+ggplot(bar_counts, aes(x = prop_correct, y = n, fill = as_good)) +
+  geom_col(width = 0.1) +
+  geom_text(data = filter(bar_counts, as_good), aes(label = n),
+            vjust = -0.5, size = 4.5, color = "#D55E00", fontface = "bold") +
+  scale_fill_manual(values = c(`FALSE` = "#0072B2", `TRUE` = "#D55E00"),
+                    labels = c(`FALSE` = "Fewer correct than Sarah",
+                               `TRUE` = "At least as many correct as Sarah (7 or 8)"),
+                    name = NULL) +
+  scale_x_continuous(breaks = 0:8 / 8,
+                     labels = paste0(format(0:8 / 8, nsmall = 3), "\n(", 0:8, " of 8)")) +
+  labs(title = "Null Distribution: Outcomes for a Guessing Chimp",
+       subtitle = "1,000 simulated sets of 8 guesses",
+       x = "Proportion correct (number correct out of 8)",
+       y = "Number of simulated experiments") +
+  theme(legend.position = "bottom")
+```
+
+The figure shows the range of outcomes a guessing chimp produced across 1,000 simulated experiments. Each bar is labeled with both the proportion correct and the number of correct answers. The tallest bars are near 0.5, or four of eight correct, the result we expect under the null hypothesis, and the bars become shorter the farther they are from it. The two highlighted bars show the experiments in which the chimp did at least as well as Sarah: 24 with seven correct and 2 with eight correct, the 26 that R counted.
 
 **Practice 3: Where does Sarah's result fall?**
 
 ```{r q-sarah-location, echo=FALSE}
 question(
-  "Looking at the histogram, how would you describe where Sarah's result of 7 out of 8 falls relative to outcomes we would expect from a guessing chimp?",
-  correct = "Right. Sarah's result sits out in the tail, where guessing rarely lands.",
+  "Looking at the figure, how would you describe where Sarah's result of 7 out of 8 falls relative to outcomes we would expect from a guessing chimp?",
+  correct = "Right. Sarah's result is in the right tail, where a guessing chimp rarely scores.",
   answer(
     "Near the center --- a guessing chimp gets around 7 out of 8 fairly often.",
     message = "The center of the distribution is near 4 out of 8, the expected result under the null. Sarah's 7 out of 8 is well to the right of it."
@@ -207,7 +236,7 @@ question(
   answer(
     "In the right tail --- a guessing chimp rarely gets 7 or more out of 8 correct.",
     correct = TRUE,
-    message = "Only 26 of the 1,000 guessing chimps got 7 or 8 right, the 0.026 printed above the plot. Sarah's result sits in the right tail, where outcomes are rare under the null."
+    message = "Only 26 of the 1,000 guessing chimps got 7 or 8 right, the 24 and 2 in the highlighted bars. Sarah's result is in the right tail, where outcomes are rare under the null."
   ),
   answer(
     "In the left tail --- 7 out of 8 is far below what a guessing chimp would usually manage.",
@@ -219,171 +248,171 @@ question(
   ),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "Where is the center of the distribution? Where is the reference line marking Sarah's result relative to most of the bars?"
+  try_again = "Where is the center of the distribution? Where are the highlighted bars for 7 and 8 correct relative to the tallest bars?"
 )
 ```
 
 ### The p-value
 
-Sarah's result falls in the tail of the null distribution --- outcomes a guesser would rarely produce. But "rarely" needs to be made precise. The **p-value** is how we do that.
+Of the 1,000 simulated experiments, only 26 produced seven or eight correct answers. If Sarah were guessing, a result as good as hers would be quite unusual. We can quantify just how unusual it would be using a probability called the [p-value]{.important-text}.
 
 ::: {.important-note}
 **The p-value**
 
-A [p-value]{.important-text} is the probability of observing a result as extreme as the one obtained --- or more extreme --- assuming the null hypothesis is true.
+A p-value is the probability of obtaining a result as extreme as the one observed, or more extreme, assuming the null hypothesis is true.
 
-- A **small** p-value: the observed result would be rare under the null. The data are surprising if nothing is going on.
-- A **large** p-value: the observed result would be common under the null. The data are not surprising if nothing is going on.
+- A **small** p-value: the observed result would be unusual if the null hypothesis were true.
+- A **large** p-value: the observed result would not be particularly surprising if the null hypothesis were true.
 :::
 
-The proportion you computed in Run and observe 2, 0.026, is a simulated p-value: the estimated probability that a chimp with no ability at all would do at least as well as Sarah did. It is an estimate because it comes from 1,000 simulated repetitions rather than being calculated exactly from the probabilities of every possible outcome; a different seed would give a slightly different number.
-
-::: {.caution}
-**The most common p-value misconception:** A p-value of 0.03 does NOT mean there is a 3% chance the null hypothesis is true. It means that IF the null were true, there would be only a 3% chance of observing a result as extreme as yours. These statements sound similar but are logically very different. The p-value is a probability about the data given the null --- not a probability about the null given the data.
-:::
+What counts as extreme depends on the alternative hypothesis. Sarah's alternative is one-tailed: only results better than guessing count as evidence against the null hypothesis, so the results at least as extreme as hers are seven or eight correct answers. Her simulated p-value is therefore 26/1,000 = 0.026. Because it comes from a simulation, 0.026 is an estimate: a different set of 1,000 simulated experiments would give a somewhat different value.
 
 ### The Decision Rule
 
-To turn a p-value into a conclusion, we compare it to a threshold chosen in advance, called the [significance level]{.important-text} and written $\alpha$. Throughout this course we use $\alpha = 0.05$, the most common choice in political science --- but it is a convention, not a rule. Nothing about 0.05 makes it the boundary between a real relationship and a spurious one; a p-value of 0.049 and one of 0.051 say nearly the same thing. Some researchers use a stricter $\alpha = 0.01$ when wrongly rejecting the null would be costly. What matters is that the threshold is chosen before the test is run, not after the p-value is known.
+How small does the p-value need to be before we consider Sarah's performance sufficient evidence against the hypothesis that she was guessing? Researchers settle this before they conduct a test by choosing a [significance level]{.important-text}, written $\alpha$ (the Greek letter alpha). Choosing a significance level of 0.05 means we are using a test designed to incorrectly reject a true null hypothesis no more than 5% of the time. In the social sciences, 0.05 is the conventional significance level. A researcher who wants stronger evidence before rejecting the null hypothesis can use $\alpha = 0.01$.
 
-- If the p-value is **less than** $\alpha$: **reject the null hypothesis**. The result is [statistically significant]{.important-text} --- the data provide sufficient evidence to reject the null hypothesis at the chosen significance level.
-- If the p-value is **greater than or equal to** $\alpha$: **fail to reject the null hypothesis**. The data are not surprising enough under the null to rule it out.
+::: {.important-note}
+**The decision rule**
 
-For Sarah, the simulated p-value of 0.026 is below 0.05, so we reject the null hypothesis that she was guessing. A result as good as hers would be rare for a chimp choosing at random, which is evidence that she was doing better than chance. The test does not show how she chose correctly; it shows only that a result this good would be rare if she were guessing.
+- If the p-value is less than $\alpha$, reject the null hypothesis.
+- Otherwise, fail to reject the null hypothesis.
 
-A statistically significant result is not necessarily a large or important one. Whether a result reaches significance depends on two things: how far it is from the null value, and how precisely it is estimated, which depends largely on the sample size. With a large sample, a small difference can be statistically significant; with a small sample, a large difference can fail to reach significance. Statistical significance tells you that a result would be surprising if the null were true. Whether the result is large enough to matter substantively is a separate judgment, made from the size of the estimate itself.
-
-::: {.caution}
-**Failing to reject is not the same as accepting the null.** You never prove the null hypothesis true. You only decide whether the evidence against it is strong enough to reject it. The correct phrasing is always "fail to reject" --- not "accept."
+**If p is low, the null must go!**
 :::
 
-### Putting the Pieces Together
+When we reject the null hypothesis, we say the result is [statistically significant]{.important-text}: the data provide sufficient evidence against the null hypothesis at the chosen significance level. For Sarah, the simulated p-value of 0.026 is less than 0.05, so we reject the null hypothesis that she was guessing: a result as good as hers would be unusual for a chimp choosing at random. The test does not tell us how she chose the correct photographs, or how much better than a guesser she is.
 
-The figure below puts the pieces of a test in one picture. It is a general sketch rather than Sarah's test: the smooth, symmetric curve stands for a continuous null distribution, of the kind the tests in later tutorials use, and the test drawn is one-sided. Walk through it piece by piece:
+The threshold is a convention, not a natural dividing line. A p-value of 0.049 and a p-value of 0.051 represent very similar strengths of evidence, yet at $\alpha = 0.05$ the first leads us to reject the null hypothesis and the second does not. This is one reason researchers report the p-value itself, not only the decision, and it is why the significance level must be chosen before the test is run rather than after the p-value is known.
 
-- The curve is the [null distribution]{.important-text}: the distribution of results you would expect if the null hypothesis were exactly true. Sarah's histogram in Run and observe 2 was a null distribution built by simulating a guessing process; a null distribution can also come from repeated sampling, as in Tutorial 10.
-- The peak, labeled *"True value under the null hypothesis,"* is the center of this null distribution: the value the null hypothesis states.
-- The two tails, labeled *"very unlikely observations,"* hold results that would be rare in either direction if the null were true.
-- The dashed line marks the [critical value]{.important-text}: the point beyond which results are rare enough, at the 0.05 significance level, to count as evidence against the null. It is drawn for a one-sided test, so the 5% lies in the right tail.
-- The dot, labeled *"Observed result,"* is where the result from your data falls.
-- The shaded region labeled *"Area representing the p-value"* is the probability of a result as extreme as the observed one, or more extreme, if the null were true. For a one-sided test that area is in one tail; for a two-sided test it also includes results equally extreme in the other direction.
+### Using Standard Errors to Evaluate Evidence
 
-Because the observed result falls beyond the critical value, its p-value is below 0.05 and the test rejects the null.
+Do we need to simulate thousands of experiments every time we want to conduct a hypothesis test? Fortunately, we do not. When we know the center, spread and shape of a statistic's sampling distribution, we can evaluate many hypotheses without conducting a simulation. Tutorial 10 explains how to determine them for a sample mean.
 
-```{r inference-graph, echo=FALSE, warning=FALSE, message=FALSE, fig.width=10, fig.height=5, fig.alt="Bell curve showing the null distribution --- the distribution of results expected if the null hypothesis were true. The peak is labeled 'True value under the null hypothesis.' A dot to the right of center is labeled 'Observed result (value).' A vertical dashed line to the right of the dot is labeled 'Critical value, alpha equals 0.05.' The shaded tail area beyond the observed result is labeled 'Area representing the p-value.' Both tails are labeled 'very unlikely observations.'"}
-navy <- "#0072B2"
-green <- "#009E73"
+Consider a survey of 400 randomly selected American adults who rated Congress on a scale from 0 to 100. The sample mean was 47.5, the sample standard deviation was 24, and the estimated standard error was $24/\sqrt{400} = 1.2$. A rating of 50 represents neutral feelings toward Congress. Do American adults, on average, feel neutral toward Congress?
 
-mu    <- 0
-sigma <- 1
-crit  <- 1.65
-obs   <- 2.2
+- **Null hypothesis** $(H_0: \mu = 50)$: The population mean is 50.
+- **Alternative hypothesis** $(H_A: \mu \neq 50)$: The population mean differs from 50.
 
-x  <- seq(-4, 4, length.out = 1000)
-y  <- dnorm(x, mu, sigma)
-df <- data.frame(x = x, y = y)
-shade_df <- subset(df, x >= obs)
+Because we are interested in whether the mean rating differs from 50, departures from 50 in either direction count as evidence against the null hypothesis.
 
-ggplot(df, aes(x, y)) +
-  geom_line(linewidth = 2.0, color = navy) +
-  geom_area(data = shade_df, fill = navy, alpha = 1.0) +
-  annotate("segment", x = crit, xend = crit,
-           y = 0, yend = dnorm(crit),
-           linetype = "dashed", color = navy, linewidth = 1.0) +
-  annotate("point", x = obs, y = 0, color = green, size = 7) +
-  # x-axis
-  annotate("segment", x = -3.9, xend = 4.1,
-           y = 0, yend = 0,
-           arrow = arrow(ends = "both", length = unit(0.2, "cm")),
-           color = navy, linewidth = 0.9) +
-  annotate("text", x = 0, y = -0.025,
-           label = "set of possible results",
-           size = 4.5, color = navy) +
-  # y-axis
-  annotate("segment", x = -3.9, xend = -3.9,
-           y = 0, yend = 0.43,
-           arrow = arrow(ends = "last", length = unit(0.2, "cm")),
-           color = navy, linewidth = 0.9) +
-  annotate("text", x = -4.35, y = 0.21,
-           label = "probability of\nobservation",
-           size = 4.0, color = navy, angle = 90, hjust = 0.5) +
-  # Peak label and arrow
-  annotate("text", x = -0.2, y = 0.475,
-           label = "True value under the null hypothesis",
-           size = 4.0, fontface = "bold", hjust = 0.5, color = navy) +
-  annotate("segment", x = 0, xend = 0,
-           y = 0.445, yend = dnorm(0) + 0.025,
-           arrow = arrow(length = unit(0.28, "cm")),
-           color = navy, linewidth = 0.9) +
-  # Critical value label and arrow
-  annotate("text", x = crit + 1.05, y = 0.33,
-           label = "Critical value\n(\u03b1 = 0.05)",
-           size = 4.0, fontface = "bold", hjust = 0.5, color = navy) +
-  annotate("segment", x = crit + 0.55, xend = crit + 0.04,
-           y = 0.27, yend = 0.13,
-           arrow = arrow(length = unit(0.22, "cm")),
-           color = navy, linewidth = 0.7) +
-  # Observed result label and arrow
-  annotate("text", x = obs - 1.4, y = 0.08,
-           label = "Observed result\n(value)",
-           size = 4.0, fontface = "bold", color = green, hjust = 0.5) +
-  annotate("segment", x = obs - 1.0, xend = obs - 0.12,
-           y = 0.055, yend = 0.012,
-           arrow = arrow(length = unit(0.22, "cm")),
-           color = green, linewidth = 0.7) +
-  # Observed p-value label and arrow
-  annotate("text", x = obs + 1.1, y = 0.26,
-           label = "Area representing\n the p-value",
-           size = 4.0, fontface = "bold", color = green, hjust = 0.5) +
-  annotate("segment", x = obs + 0.75, xend = obs + 0.4,
-           y = 0.21, yend = 0.055,
-           arrow = arrow(length = unit(0.22, "cm")),
-           color = green, linewidth = 0.7) +
-  # Left bracket
-  annotate("segment", x = -3.6, xend = -2.3,
-           y = 0.018, yend = 0.018,
-           color = navy, linewidth = 0.8) +
-  annotate("segment", x = -3.6, xend = -3.6,
-           y = 0.008, yend = 0.028,
-           color = navy, linewidth = 0.8) +
-  annotate("segment", x = -2.3, xend = -2.3,
-           y = 0.008, yend = 0.028,
-           color = navy, linewidth = 0.8) +
-  annotate("text", x = -2.95, y = 0.046,
-           label = "very unlikely\nobservations",
-           size = 3.8, color = navy, hjust = 0.5) +
-  # Right bracket
-  annotate("segment", x = 2.9, xend = 3.7,
-           y = 0.018, yend = 0.018,
-           color = navy, linewidth = 0.8) +
-  annotate("segment", x = 2.9, xend = 2.9,
-           y = 0.008, yend = 0.028,
-           color = navy, linewidth = 0.8) +
-  annotate("segment", x = 3.7, xend = 3.7,
-           y = 0.008, yend = 0.028,
-           color = navy, linewidth = 0.8) +
-  annotate("text", x = 3.3, y = 0.046,
-           label = "very unlikely\nobservations",
-           size = 3.8, color = navy, hjust = 0.5) +
-  theme_void() +
-  theme(plot.margin = margin(10, 60, 10, 70)) +
-  coord_cartesian(xlim = c(-4.5, 4.5),
-                  ylim = c(-0.045, 0.51),
-                  clip = "off")
+With a random sample of this size, the sampling distribution of the mean is approximately normal, and the standard error measures its spread. If the null hypothesis were true, that distribution would be centered on 50. This is the null distribution of the sample mean. For Sarah, we simulated the null distribution; here, we know its center, spread and shape without simulating it.
+
+How surprising would it be to obtain a sample mean of 47.5 if the population mean were 50? We can answer this question by measuring the distance between them in standard errors:
+
+$$z = \frac{47.5 - 50}{1.2} \approx -2.08$$
+
+Our point estimate lies just over two standard errors below the hypothesized value. The [z-statistic]{.important-text} is an example of a [test statistic]{.important-text}: a quantity calculated from our data that we use to evaluate the null hypothesis.
+
+```{r congress-test-plot, echo=FALSE, warning=FALSE, message=FALSE, fig.width=8, fig.height=4.5, fig.alt="A normal curve showing the approximate null distribution of the sample mean rating of Congress, centered on a dashed vertical line at 50 labeled 'Hypothesized value: 50', with a standard error of 1.2. A dot on the horizontal axis marks the observed mean of 47.5. The area under the curve below 47.5 and the area above 52.5 are shaded, and a label in the center reads 'Two-tailed p-value approximately 0.037 (both shaded areas together).'"}
+z_null <- tibble(x = seq(45.5, 54.5, length.out = 600), y = dnorm(x, 50, 1.2))
+peak <- max(z_null$y)
+ggplot(z_null, aes(x, y)) +
+  geom_area(data = filter(z_null, x <= 47.5), fill = "#D55E00", alpha = 0.55) +
+  geom_area(data = filter(z_null, x >= 52.5), fill = "#D55E00", alpha = 0.55) +
+  geom_line(linewidth = 0.9) +
+  geom_vline(xintercept = 50, linewidth = 0.6, linetype = "dashed") +
+  annotate("text", x = 50, y = peak * 1.07, label = "Hypothesized value: 50", size = 3.8) +
+  annotate("point", x = 47.5, y = 0, color = "#0072B2", size = 3.5) +
+  annotate("text", x = 46.7, y = peak * 0.22, label = "Observed mean:\n47.5",
+           size = 3.6, color = "#0072B2") +
+  annotate("label", x = 50, y = peak * 0.45,
+           label = "Two-tailed p-value \u2248 0.037\n(both shaded areas together)",
+           size = 3.6, color = "#D55E00", fontface = "bold", fill = "white", linewidth = 0) +
+  scale_x_continuous(breaks = seq(46, 54, 1)) +
+  labs(title = "How Surprising Is a Sample Mean of 47.5 If the Population Mean Is 50?",
+       subtitle = "Approximate null distribution of the sample mean (s.e. = 1.2)",
+       x = "Sample mean rating of Congress (0 to 100)", y = NULL) +
+  theme_minimal() +
+  theme(axis.text.y = element_blank(), panel.grid.minor = element_blank(),
+        panel.grid.major.y = element_blank())
 ```
 
-**Apply 4: Interpreting a p-value correctly**
+The shaded areas show the probability of obtaining a sample mean at least this far from 50 in either direction, assuming the null hypothesis is true. That probability is our p-value, approximately 0.037.
+
+Applying the same decision rule we used for Sarah, we reject the null hypothesis at $\alpha = 0.05$. The survey provides evidence that the mean rating of Congress among American adults is below the neutral point. Although we obtained the p-values differently in the two examples, the reasoning was identical: in each, we asked how often a result at least as extreme as ours would occur if the null hypothesis were true, and compared that probability with the significance level.
+
+## What a Hypothesis Test Does and Does Not Tell Us
+
+A hypothesis test ends in a decision: reject the null hypothesis or fail to reject it. Interpreting that decision correctly, and explaining what it means for the research question, matters as much as reaching it.
+
+### Two Ways a Test Can Be Wrong
+
+The conclusion of a hypothesis test is a statement about the strength of the evidence, not proof, and it can be wrong in two ways. A [Type I error]{.important-text} occurs when we reject a null hypothesis that is true. The significance level limits the probability of a Type I error: a test at $\alpha = 0.05$ is designed to reject a true null hypothesis no more than 5% of the time, and in any one study we cannot tell whether ours is one of those times. A [Type II error]{.important-text} occurs when we fail to reject a null hypothesis that is false. Type II errors are more likely when an estimate is imprecise, as it often is with a small sample, because imprecise data cannot distinguish the parameter from the hypothesized value. This is why failing to reject a null hypothesis does not show that it is true.
+
+<table class="qpa-table compact">
+  <caption>The Two Ways a Hypothesis Test Can Be Wrong</caption>
+  <thead>
+    <tr>
+      <th class="qpa-corner" scope="col"><span class="visually-hidden">Decision</span></th>
+      <th scope="col">The null hypothesis is true</th>
+      <th scope="col">The null hypothesis is false</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row">Reject the null hypothesis</th>
+      <td>Type I error</td>
+      <td>Correct decision</td>
+    </tr>
+    <tr>
+      <th scope="row">Fail to reject the null hypothesis</th>
+      <td>Correct decision</td>
+      <td>Type II error</td>
+    </tr>
+  </tbody>
+</table>
+
+The conventional approach to hypothesis testing places an explicit limit on the probability of a Type I error: the significance level. We require strong evidence before rejecting the null hypothesis. A criminal trial works the same way. The defendant is presumed innocent, just as we begin by assuming that the null hypothesis is true, and the jury convicts only if the evidence is strong. Convicting an innocent defendant is a Type I error; acquitting a guilty defendant is a Type II error. The legal system accepts more acquittals of guilty defendants in order to make convictions of innocent ones rare. In the same way, making it harder to reject the null hypothesis reduces the risk of a Type I error but increases the risk of a Type II error.
+
+**Apply 4: When a hypothesis test is wrong**
+
+```{r q-error-type, echo=FALSE}
+question(
+  "A researcher tests whether voter turnout differs between countries with and without compulsory voting. She rejects the null hypothesis that there is no difference. In fact, compulsory voting makes no difference to turnout in the process she is studying. What type of error has she made?",
+  correct = "Right. Rejecting a true null hypothesis is a Type I error.",
+  answer(
+    "A Type I error, because she rejected a null hypothesis that is true.",
+    correct = TRUE,
+    message = "The null hypothesis says there is no difference, and in fact there is none, so rejecting it is a Type I error. With alpha = 0.05, the test is designed to make this mistake no more than 5% of the time when the null hypothesis is true, but it can still happen in any one study."
+  ),
+  answer(
+    "A Type II error, because her conclusion that turnout differs between the two groups is wrong.",
+    message = "A Type II error is failing to reject a null hypothesis that is false. She rejected a null hypothesis that is true, which is the other kind of error."
+  ),
+  answer(
+    "A correct decision, because her p-value was below the significance level, so rejecting was the right call.",
+    message = "Following the decision rule does not guarantee a correct decision. Here the null hypothesis is true, so rejecting it is an error even though she applied the rule properly."
+  ),
+  answer(
+    "No error, because once a test rejects the null hypothesis, the difference has been shown to exist.",
+    message = "Rejecting the null hypothesis does not prove that a difference exists. Either decision in a hypothesis test can be wrong, and here the null hypothesis is true."
+  ),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "What does the null hypothesis say here, and is it actually true? What is the name for rejecting a null hypothesis that is true?"
+)
+```
+
+### Common Mistakes
+
+The most common mistake in interpreting a hypothesis test is treating the result as proof. Rejecting the null hypothesis does not establish that it is false, and failing to reject it does not establish that there is no relationship. Either decision can be wrong, which is exactly what Type I and Type II errors describe. The courtroom makes the point again. A jury that acquits returns a verdict of "not guilty," not "innocent." The verdict says that the evidence was not strong enough to convict, not that the defendant did nothing wrong. Failing to reject the null hypothesis means the same thing: the evidence was not strong enough to reject it.
+
+A second common mistake is reading the p-value as the probability that the null hypothesis is true. Sarah's p-value of 0.026 does not mean there is a 2.6% chance that she was guessing. We calculated it by assuming she was guessing, so it can tell us only how often a guesser would do as well as she did.
+
+A third common mistake is treating a statistically significant relationship as evidence that one variable causes another. Suppose a test shows that states with stricter gun laws have significantly lower rates of gun deaths. The test tells us that a difference this large would be unusual if gun laws and gun deaths were unrelated. It does not tell us why they are related. Stricter laws might reduce gun deaths. But the same characteristics of a state, such as how urban it is, might produce both stricter gun laws and fewer gun deaths, even if the laws themselves had no effect. The hypothesis test cannot tell these explanations apart. Deciding among them requires theory and careful research design, not a smaller p-value.
+
+**Apply 5: Interpreting a p-value correctly**
 
 ```{r q-pvalue-interpret, echo=FALSE}
 question(
-  "A researcher asks whether states with higher income inequality tend to have higher rates of political polarization --- not only in the year she observes, but as a general relationship between the two. She finds a correlation of r = 0.41 across the 50 states, with a p-value of 0.004. Which of the following is the correct interpretation?",
+  "A researcher asks whether states with higher income inequality tend to have higher rates of political polarization --- not only in the year she observes, but as a general relationship between the two. She finds a correlation of r = 0.40 across the 50 states and conducts a two-tailed test of the null hypothesis that the correlation is zero. The p-value is 0.004. Which of the following is the correct interpretation?",
   correct = "Right. A p-value is a probability about the data given the null, not about the null given the data.",
   answer(
     "There is a 0.4% chance the null hypothesis is true, so the researcher can be 99.6% confident that inequality causes polarization.",
     message = "This is the most common p-value misconception: the p-value is not the probability that the null is true, and it says nothing about causation."
   ),
   answer(
-    "The probability that the true population correlation is exactly 0.41 is 99.6%.",
+    "The probability that the true correlation between inequality and polarization is exactly 0.40 is 99.6%.",
     message = "A p-value is not a probability about the value of a parameter. It is the probability of a result at least this extreme if the null were true."
   ),
   answer(
@@ -392,8 +421,8 @@ question(
     message = "The p-value is conditional on the null: if there were no relationship, a correlation at least this far from zero would occur only 0.4% of the time. That is strong evidence against the null, though it says nothing about causation."
   ),
   answer(
-    "A correlation of 0.41 with p = 0.004 means the relationship between inequality and polarization is strong, since the p-value is very small.",
-    message = "A p-value measures how surprising the result would be under the null, not how large the relationship is; r = 0.41 reports the size."
+    "A correlation of 0.40 with p = 0.004 means the relationship between inequality and polarization is strong, since the p-value is very small.",
+    message = "A p-value measures how surprising the result would be under the null, not how large the relationship is; r = 0.40 reports the size."
   ),
   allow_retry = TRUE,
   random_answer_order = TRUE,
@@ -401,347 +430,188 @@ question(
 )
 ```
 
-**Apply 5: Size versus strength of evidence**
+### Statistical Significance and Substantive Importance
 
-```{r q-sig-vs-importance, echo=FALSE}
+When reporting the results of a hypothesis test, we want to do more than simply state whether we rejected the null hypothesis. We want to explain what the evidence tells us about our research question. Sarah's performance provides evidence that she does better than guessing. The Congress survey provides evidence that the mean rating of Congress among American adults is below the neutral point, but the test does not tell us whether that departure from neutrality is substantively important.
+
+Statistical significance and substantive importance differ partly because significance depends on the precision of an estimate as well as on the size of the difference. Suppose a second survey, Survey B, also drew a simple random sample of American adults and found the same sample mean, 47.5, and the same standard deviation, 24, but interviewed only 100 adults.
+
+<table class="qpa-table compact">
+  <caption>Two Surveys of Ratings of Congress with the Same Sample Mean</caption>
+  <thead>
+    <tr>
+      <th class="qpa-corner" scope="col"><span class="visually-hidden">Quantity</span></th>
+      <th scope="col">Survey A</th>
+      <th scope="col">Survey B</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row">Sample size</th>
+      <td>400</td>
+      <td>100</td>
+    </tr>
+    <tr>
+      <th scope="row">Sample mean</th>
+      <td>47.5</td>
+      <td>47.5</td>
+    </tr>
+    <tr>
+      <th scope="row">Estimated standard error</th>
+      <td>1.2</td>
+      <td>2.4</td>
+    </tr>
+    <tr>
+      <th scope="row">z-statistic</th>
+      <td>&minus;2.08</td>
+      <td>&minus;1.04</td>
+    </tr>
+    <tr>
+      <th scope="row">Approximate two-tailed p-value</th>
+      <td>0.037</td>
+      <td>0.298</td>
+    </tr>
+  </tbody>
+</table>
+
+The two surveys estimate exactly the same difference but provide very different strengths of evidence. Survey A's sample is four times as large as Survey B's, so its standard error is half as large: quadrupling the sample size cuts the standard error in half. With its larger standard error, Survey B's 2.5-point difference lies only about one standard error from 50, a result that would not be unusual if the mean rating were 50. Survey A rejects the null hypothesis, and Survey B does not.
+
+A small difference estimated precisely can be statistically significant, while a larger difference estimated imprecisely may not be. A small p-value therefore does not tell us that a difference is large or important, and a large p-value does not tell us that it is small or unimportant. Judging whether a difference matters requires knowledge of the subject and attention to the size of the estimate.
+
+**Apply 6: Size versus strength of evidence**
+
+```{r q-news-knowledge, echo=FALSE}
 question(
-  "Study 1 finds a mean difference of 5.2 points with p = 0.03. Study 2 finds a mean difference of 12.7 points with p = 0.21. Both use $\\alpha = 0.05$. A student says Study 2 is more convincing because it found a larger effect. What is wrong with this reasoning?",
-  correct = "Right. A larger difference is not stronger evidence when it is estimated less precisely.",
+  htmltools::HTML(paste0(
+    "<p>Two studies compare mean political knowledge, measured on a 0 to 100 scale, between people who regularly follow political news and people who do not. The studies use comparable tests.</p>",
+    "<table class='qpa-table compact'>",
+    "<caption>Two Studies of Following Political News and Political Knowledge</caption>",
+    "<thead><tr>",
+    "<th class='qpa-corner' scope='col'><span class='visually-hidden'>Quantity</span></th>",
+    "<th scope='col'>Study 1</th>",
+    "<th scope='col'>Study 2</th>",
+    "</tr></thead><tbody>",
+    "<tr><th scope='row'>Estimated difference on a 0&ndash;100 scale</th><td>5.2</td><td>12.7</td></tr>",
+    "<tr><th scope='row'>p-value</th><td>0.03</td><td>0.21</td></tr>",
+    "</tbody></table>",
+    "<p>Which study provides stronger statistical evidence of a difference in mean political knowledge between the two groups?</p>"
+  )),
+  correct = "Right. The strength of the evidence depends on precision as well as on the size of the estimated difference.",
   answer(
-    "A larger difference is not stronger evidence: Study 2's difference is too imprecise to rule out no difference.",
+    "Study 1, because a difference at least as large as its estimate would be less common if there were no difference.",
     correct = TRUE,
-    message = "Study 1's p-value of 0.03 is below 0.05, so a difference like its would be surprising if there were none; Study 2's p-value of 0.21 is not. Study 2's larger difference may come from a smaller or noisier sample."
+    message = "If there were no difference, a difference at least as large as Study 1's estimate would occur 3% of the time, and a difference at least as large as Study 2's would occur 21% of the time. Study 1's p-value is below 0.05 and Study 2's is not, because Study 2's larger difference was estimated less precisely. Whether a difference of 5.2 or 12.7 points matters substantively is a separate judgment."
   ),
   answer(
-    "The student is correct. A larger result is always stronger evidence against the null hypothesis.",
-    message = "Evidence against the null depends on how precisely a difference is estimated as well as on its size. A large difference estimated imprecisely can be weaker evidence than a smaller one estimated precisely."
+    "Study 2, because its estimated difference of 12.7 points is more than twice as large as the 5.2 points in Study 1.",
+    message = "A larger estimated difference is not stronger evidence when it is estimated less precisely. Study 2's p-value of 0.21 shows that a difference at least as large as its estimate would not be unusual if there were no difference."
   ),
   answer(
-    "Study 1 is more convincing because statistical significance means its effect is the larger of the two.",
-    message = "Study 1's difference, 5.2, is the smaller one. Significance reflects how surprising a result is under the null, not how big it is."
+    "Study 2, because a larger difference is more substantively important and is therefore stronger statistical evidence.",
+    message = "Substantive importance and strength of evidence are separate questions. The p-values measure the strength of the evidence, and Study 2's is the larger of the two."
   ),
   answer(
-    "Nothing is wrong. Both studies should reject the null because both found positive differences.",
-    message = "The decision comes from comparing each p-value to 0.05, not from the direction of the difference: Study 1 rejects the null and Study 2 does not."
+    "Neither, because both studies estimate a positive difference in mean political knowledge between the same two groups.",
+    message = "Both estimates are positive, but the studies differ in how much evidence they provide. Compare each p-value with 0.05."
   ),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "Which study's result would be surprising if there were no difference? Does a larger difference guarantee that?"
+  try_again = "Which p-value is smaller, and what does a smaller p-value tell you about how surprising the result would be if there were no difference?"
 )
 ```
 
-## Confidence Intervals
+## How Are Confidence Intervals and Hypothesis Tests Connected?
 
-Hypothesis testing gives you a yes/no decision: reject the null or fail to reject. But it does not tell you the magnitude of the association or how precisely your sample estimates the population parameter. A [confidence interval]{.important-text} provides that complementary information. Rather than asking "is the parameter different from zero?", a confidence interval asks "what range of values for the population parameter is consistent with my data?"
+A hypothesis test and a confidence interval are built from the same pieces: the point estimate, its standard error and the sampling distribution that the standard error describes. They use those pieces to answer different questions. A hypothesis test asks whether one particular value of the parameter is plausible. A confidence interval asks which values are plausible: it is a range that extends a margin of error on either side of the point estimate. (Tutorial 10 explains how confidence intervals are constructed and interpreted.) Because the two tools are built from the same pieces, their answers are connected.
 
-A confidence interval is built by going out a fixed number of standard errors in each direction from your sample statistic. That number is a critical value, like the cutoff in the figure above, and it depends on two things: how confident you want to be, and the shape of the sampling distribution.
+The Congress survey shows how. Its 95% confidence interval is the sample mean, 47.5, plus or minus 1.96 standard errors: 47.5 ± 1.96 × 1.2, or 45.1 to 49.9. The hypothesized value, 50, lies just outside this interval, and our test rejected the null hypothesis that the mean rating is 50 at $\alpha = 0.05$. The two agree, and this is no accident: a two-tailed test at $\alpha = 0.05$ rejects a hypothesized value exactly when that value lies outside a 95% confidence interval calculated the same way.
 
-### Building a Confidence Interval from the Sampling Distribution
+The reason is the number 1.96. If the null hypothesis were true, about 95% of z-statistics would fall between −1.96 and +1.96. We can think of these values as goalposts: a z-statistic outside them leads us to reject the null hypothesis. The Congress z-statistic, −2.08, lands just outside the left goalpost, which means the sample mean lies more than 1.96 standard errors from 50. The 95% interval reaches exactly 1.96 standard errors on either side of the sample mean, so for the same reason it stops just short of 50.
 
-Recall from Tutorial 10 that in a normal distribution, the middle 95% of values lie within 1.96 standard deviations of the mean. Applied to the sampling distribution, this means that about 95% of all sample means fall within 1.96 standard errors of the true population mean $\mu$.
-
-The same fact can be read from the other direction. If 95% of sample means land within 1.96 standard errors of $\mu$, then an interval extending 1.96 standard errors in each direction from your sample mean will contain $\mu$ in 95% of repeated samples. That is the confidence interval, and 1.96 is the critical value for 95% confidence.
-
-::: {.important-note}
-**The 95% confidence interval**
-
-A [95% confidence interval]{.important-text} for the population mean consists of a lower bound and an upper bound:
-
-$$\text{Lower bound} = \bar{Y} - 1.96 \times s.e. = \bar{Y} - 1.96 \times \frac{s}{\sqrt{n}}$$
-
-$$\text{Upper bound} = \bar{Y} + 1.96 \times s.e. = \bar{Y} + 1.96 \times \frac{s}{\sqrt{n}}$$
-
-where $\bar{Y}$ is the sample mean, $s$ is the sample standard deviation, $n$ is the sample size, and 1.96 is the critical value corresponding to 95% confidence. The interval is written as [lower bound, upper bound].
-:::
-
-### Critical Values and When They Apply
-
-The critical value of 1.96 is not arbitrary. It comes directly from the standard normal distribution --- the specific value that puts 95% of the distribution in the middle and 2.5% in each tail. This is the precise version of the Empirical Rule's "approximately 2 standard deviations." Different confidence levels require different critical values, because capturing a larger percentage of the distribution requires going further out into the tails.
-
-| Confidence level | Critical value |
-|:-----------------|:--------------:|
-| 90% | 1.645 |
-| 95% | 1.96 |
-| 99% | 2.576 |
-
-A higher [confidence level]{.important-text} uses a larger critical value, which produces a wider interval. This is the tradeoff at the heart of confidence intervals: more confidence requires more width.
-
-::: {.caution}
-**These critical values assume the relevant sampling distribution is approximately normal.** For sample means and proportions, the Central Limit Theorem justifies this when samples are large enough. Later tutorials use other reference distributions for other kinds of tests, and R computes the right critical value for each automatically. The interpretation of the resulting interval is the same whichever distribution is used.
-:::
-
-### A Worked Example
-
-In Tutorial 10, Gallup reported that 30% of a sample of 1,200 American adults approved of the way the president was handling the job. That 30% is the point estimate. But how much uncertainty surrounds it? Using the standard error formula for a proportion from Tutorial 10 and the 95% critical value of 1.96, we construct the interval in four steps.
-
-**Step 1: Compute the standard error.**
-
-$$s.e. = \sqrt{\frac{p(1-p)}{n}} = \sqrt{\frac{0.30 \times 0.70}{1200}} = 0.0132, \text{ or } 1.32 \text{ points}$$
-
-**Step 2: Compute the margin of error.**
-
-$$1.96 \times 1.32 = 2.59 \text{ points}$$
-
-**Step 3: Compute the lower and upper bounds.**
-
-$$\text{Lower bound} = 30.0 - 2.59 = 27.41\%$$
-
-$$\text{Upper bound} = 30.0 + 2.59 = 32.59\%$$
-
-**Step 4: State the interval.**
-
-The 95% confidence interval is [27.41%, 32.59%]. The interval says that between 27% and 33% of all American adults approve of the president, with 95% confidence.
-
-```{r gallup-ci-plot, echo=FALSE, warning=FALSE, message=FALSE, fig.cap="The 95% confidence interval for presidential approval: a point estimate of 30.0% with a margin of error of 2.59 points, giving an interval of [27.41%, 32.59%].", fig.alt="Horizontal dot-and-whisker plot showing a single confidence interval. A point marks the estimate of 30 percent approval. A horizontal line through the point extends from 27.41 percent to 32.59 percent, representing the 95 percent confidence interval."}
-gallup_data <- tibble(
-  label    = "Approval estimate",
-  estimate = 30.0,
-  lower    = 27.41,
-  upper    = 32.59
-)
-
-ggplot(gallup_data, aes(x = estimate, y = label)) +
-  geom_errorbarh(aes(xmin = lower, xmax = upper),
-                  height = 0.3, linewidth = 1, color = "#0072B2") +
-  geom_point(size = 3, color = "#0072B2") +
-  annotate("text", x = 30.0, y = 1.35,
-           label = "Point estimate: 30.0%",
-           color = "#0072B2", size = 3.2, fontface = "bold") +
-  annotate("text", x = 30.0, y = 0.65,
-           label = "95% CI: [27.41%, 32.59%]",
-           color = "#0072B2", size = 3.2) +
-  scale_y_discrete(expand = expansion(mult = c(0.6, 0.6))) +
-  labs(
-    title = "A 95% Confidence Interval Has a Center and a Width",
-    subtitle = "Presidential approval, Gallup sample of 1,200 adults",
-    x = "Percent Approving",
-    y = NULL
-  ) +
+```{r goalposts, echo=FALSE, warning=FALSE, message=FALSE, out.width="60%", fig.align="center", fig.width=7, fig.height=4.2, fig.alt="A standard normal curve for the z-statistic, from minus 3.5 to 3.5, drawn with football goalposts. The two uprights stand at minus 1.96 and plus 1.96, joined by a crossbar along the horizontal axis. The region between the uprights is labeled 'Fail to reject H0'. The areas under the curve beyond each upright are shaded and labeled 'Reject H0'. A dot at minus 2.08, labeled 'Congress: z = minus 2.08', lies just outside the left upright. The subtitle reads 'Two-tailed test at alpha = 0.05, normal approximation'."}
+z_df <- tibble(z = seq(-3.6, 3.6, length.out = 600), y = dnorm(z))
+ggplot(z_df, aes(z, y)) +
+  geom_area(data = filter(z_df, z <= -1.96), fill = "#D55E00", alpha = 0.5) +
+  geom_area(data = filter(z_df, z >= 1.96), fill = "#D55E00", alpha = 0.5) +
+  geom_line(linewidth = 0.9) +
+  annotate("segment", x = c(-1.96, 1.96), xend = c(-1.96, 1.96), y = 0, yend = 0.52,
+           linewidth = 2.2, color = "#E69F00", lineend = "round") +
+  annotate("segment", x = -1.96, xend = 1.96, y = 0, yend = 0,
+           linewidth = 2.2, color = "#E69F00") +
+  annotate("text", x = c(-1.96, 1.96), y = 0.56, label = c("\u22121.96", "+1.96"),
+           size = 4, fontface = "bold") +
+  annotate("text", x = 0, y = 0.46, label = "Fail to reject H\u2080", size = 4) +
+  annotate("text", x = c(-2.85, 2.85), y = 0.16, label = "Reject H\u2080",
+           size = 4, color = "#D55E00", fontface = "bold") +
+  annotate("point", x = -2.08, y = 0, size = 3.5, color = "#0072B2") +
+  annotate("text", x = -2.6, y = 0.07, label = "Congress:\nz = \u22122.08",
+           size = 3.4, color = "#0072B2") +
+  scale_x_continuous(breaks = -3:3, limits = c(-3.6, 3.6)) +
+  scale_y_continuous(limits = c(0, 0.6)) +
+  labs(title = "Critical Values as Goalposts",
+       subtitle = "Two-tailed test at \u03b1 = 0.05, normal approximation",
+       x = "z-statistic if the null hypothesis were true", y = NULL) +
   theme_minimal() +
-  theme(axis.text.y = element_blank(),
-        axis.ticks.y = element_blank())
+  theme(axis.text.y = element_blank(), panel.grid = element_blank())
 ```
 
-The dot marks the point estimate --- the single best guess at the population value. The horizontal line is the interval itself: it extends the [margin of error]{.important-text}, 2.59 points, in each direction from the estimate. Every confidence interval you build from here on has this same shape --- a center and a width --- whether you compute it by hand or with R.
+The levels have to match. A 95% interval goes with a test at $\alpha = 0.05$, and a 99% interval goes with a test at $\alpha = 0.01$. A 99% interval is wider, and the figure below shows that for the Congress survey it includes 50. Consistent with that, the p-value of 0.037 is greater than 0.01, so a test at $\alpha = 0.01$ fails to reject the null hypothesis.
 
-### What "95% Confidence" Actually Means
-
-The phrase "95% confidence" has a precise meaning that is easy to misstate.
-
-::: {.important-note}
-**Correct interpretation**
-
-In repeated sampling, 95% of confidence intervals constructed this way will contain the true population parameter. The 95% refers to the long-run performance of the procedure across many samples --- not to the probability that this particular interval contains the truth.
-:::
-
-**Practice 6: How many intervals miss?**
-
-```{r q-ci-predict-misses, echo=FALSE}
-question(
-  "The figure below draws 25 random samples of 100 balls from the bowl and builds a 95% confidence interval from each. Before you look at it, about how many of the 25 intervals would you expect to miss the true proportion of red balls?",
-  correct = "Right. About 5% of intervals miss in the long run, so about 1 of 25 here.",
-  answer(
-    "About 1, because 5% of 25 intervals is 1.25.",
-    correct = TRUE,
-    message = "If 95% of intervals contain the truth in the long run, about 5% miss, and 5% of 25 is 1.25. In any one set of 25 the count can be 0, 1, 2 or more, so look at how many miss in the figure."
-  ),
-  answer(
-    "None, because a 95% confidence interval always contains the true proportion.",
-    message = "The 95% describes the procedure over many samples. About 1 interval in 20 misses the true value."
-  ),
-  answer(
-    "About 24, because 95% of the intervals miss the true proportion.",
-    message = "That reverses the meaning. About 95% of intervals contain the true proportion, so about 5% miss."
-  ),
-  answer(
-    "About 12, because each interval has an even chance of containing the true proportion.",
-    message = "Each interval built this way contains the true value in 95% of samples, not half of them."
-  ),
-  allow_retry = TRUE,
-  random_answer_order = TRUE,
-  try_again = "If 95% of intervals constructed this way contain the true proportion, what percentage miss? What is that percentage of 25?"
+```{r ci-ht-connection, echo=FALSE, warning=FALSE, message=FALSE, fig.width=8, fig.height=4, fig.alt="Two horizontal confidence intervals for the mean rating of Congress, each centered on a dot at the estimate of 47.5, with a dashed vertical line at the hypothesized value of 50. The upper interval, the 95% confidence interval, runs from 45.1 to 49.9 and stops short of the dashed line; it is labeled 'Excludes 50: reject at α = 0.05.' The lower interval, the 99% confidence interval, runs from 44.4 to 50.6 and crosses the dashed line; it is labeled 'Includes 50: fail to reject at α = 0.01.'"}
+ci_levels <- tibble(
+  level = factor(c("95% confidence interval", "99% confidence interval"),
+                 levels = c("99% confidence interval", "95% confidence interval")),
+  lower = 47.5 - c(1.96, 2.576) * 1.2,
+  upper = 47.5 + c(1.96, 2.576) * 1.2,
+  note  = c("Excludes 50: reject at \u03b1 = 0.05",
+            "Includes 50: fail to reject at \u03b1 = 0.01")
 )
-```
 
-```{r ci-repeated-intervals, echo=FALSE, warning=FALSE, message=FALSE, fig.height=6, fig.width=7, fig.cap="Twenty-five confidence intervals, each constructed from a different random sample of size 100 from the bowl. The dashed reference line marks the true population proportion of 0.375. Most intervals cross that line and contain the true value; the few drawn as dashed lines fall entirely to one side and miss it. In the long run, 95% of intervals constructed this way will contain the true proportion.", fig.alt="Horizontal dot-and-whisker plot showing twenty-five 95 percent confidence intervals stacked vertically, each from a different random sample of size 100. A dashed vertical reference line marks the true population proportion of 0.375. Most intervals are drawn as solid lines that cross the dashed line, meaning they contain the true proportion. A small number are drawn as dashed lines that fall entirely to one side of it, meaning they miss the true proportion."}
-set.seed(42)
-n_intervals <- 25
-sample_size <- 100
-true_pi     <- mean(bowl$color == "red")
-
-ci_data <- map_dfr(1:n_intervals, function(i) {
-  samp  <- bowl %>% rep_sample_n(size = sample_size, reps = 1)
-  p     <- mean(samp$color == "red")
-  se    <- sqrt(p * (1 - p) / sample_size)
-  tibble(
-    sample_id = i,
-    estimate  = p,
-    lower     = p - 1.96 * se,
-    upper     = p + 1.96 * se,
-    contains  = (lower <= true_pi & upper >= true_pi)
-  )
-})
-
-ggplot(ci_data,
-       aes(x = estimate, y = sample_id,
-           color = contains, linetype = contains,
-           xmin = lower, xmax = upper)) +
-  geom_vline(xintercept = true_pi, linetype = "dashed",
-             color = "#000000", linewidth = 0.8) +
-  geom_errorbarh(height = 0.4, linewidth = 0.7) +
-  geom_point(size = 2) +
-  scale_color_manual(
-    values = c("FALSE" = "#D55E00", "TRUE" = "#0072B2"),
-    labels = c("FALSE" = "Misses true proportion",
-               "TRUE"  = "Contains true proportion"),
-    name = NULL
-  ) +
-  scale_linetype_manual(
-    values = c("FALSE" = "dashed", "TRUE" = "solid"),
-    labels = c("FALSE" = "Misses true proportion",
-               "TRUE"  = "Contains true proportion"),
-    name = NULL
-  ) +
-  labs(
-    title    = "Twenty-Five 95% Confidence Intervals",
-    subtitle = paste0("Each from a different random sample of size 100; dashed line marks the true proportion of ", round(true_pi, 3)),
-    x        = "Sample Proportion (Red Balls)",
-    y        = "Sample number"
-  ) +
+ggplot(ci_levels, aes(y = level)) +
+  geom_vline(xintercept = 50, linetype = "dashed", linewidth = 0.8, color = "#D55E00") +
+  annotate("text", x = 50.12, y = 2.6, label = "Hypothesized value: 50",
+           hjust = 0, color = "#D55E00", size = 3.5) +
+  geom_errorbar(aes(xmin = lower, xmax = upper), orientation = "y",
+                width = 0.15, linewidth = 1, color = "#0072B2") +
+  geom_point(aes(x = 47.5), size = 3, color = "#0072B2") +
+  geom_text(aes(x = lower, label = sprintf("%.1f", lower)),
+            vjust = -1.1, hjust = 0.8, size = 3.2) +
+  geom_text(aes(x = upper, label = sprintf("%.1f", upper)),
+            vjust = -1.1, hjust = 0.8, size = 3.2) +
+  geom_text(aes(x = 47.5, label = note), vjust = 2.3, size = 3.3) +
+  scale_x_continuous(limits = c(43.5, 52.5), breaks = 44:52) +
+  scale_y_discrete(expand = expansion(add = c(0.6, 0.8))) +
+  labs(title = "Does Each Interval Contain the Hypothesized Value?",
+       subtitle = "Mean rating of Congress: estimate = 47.5, s.e. = 1.2",
+       x = "Mean rating of Congress (0 to 100)", y = NULL) +
   theme_minimal() +
-  theme(legend.position = "bottom")
+  theme(panel.grid.minor = element_blank(), panel.grid.major.y = element_blank())
 ```
 
+This connection holds for two-tailed tests when the interval and the test are calculated the same way. The number 1.96 comes from the normal approximation, and other tests use other values. When the connection holds, it gives you a useful shortcut: if a study reports a 95% confidence interval, you can tell whether a result is statistically significant at the 0.05 level by checking whether the interval contains the value in the null hypothesis.
 
-::: {.caution}
-**A common misinterpretation:** It is tempting to say "there is a 95% probability that the true approval rate falls between 27.41% and 32.59%." This is incorrect. The true approval rate is a fixed value --- it either is or is not in this interval. The 95% describes the procedure: if Gallup ran this survey many times and constructed a confidence interval each time, about 95% of those intervals would contain the true approval rate.
-:::
-
-**Apply 7: Computing a confidence interval**
-
-```{r q-ci-compute, echo=FALSE}
-question(
-  "A researcher surveys 100 countries and finds that the mean democracy score is 54 points with a standard deviation of 20 points. Using the 95% critical value of 1.96, what are the lower and upper bounds of the confidence interval for the population mean democracy score?",
-  correct = "Right. The interval is the mean plus and minus 1.96 standard errors.",
-  answer(
-    "Lower bound: 34, upper bound: 74. Computed as 54 - 20 and 54 + 20.",
-    message = "This uses the standard deviation rather than the standard error. The standard error is $20/\\sqrt{100} = 2.0$, so the margin of error is $1.96 \\times 2.0 = 3.92$, not 20."
-  ),
-  answer(
-    "Lower bound: 50.1, upper bound: 57.9. Computed as $54 - 1.96 \\times (20/\\sqrt{100})$ and $54 + 1.96 \\times (20/\\sqrt{100})$.",
-    correct = TRUE,
-    message = "The standard error is $20/\\sqrt{100} = 2.0$ and the margin of error is $1.96 \\times 2.0 = 3.92$, so the bounds are 54 - 3.92 = 50.08 and 54 + 3.92 = 57.92, which round to 50.1 and 57.9."
-  ),
-  answer(
-    "Lower bound: 53.6, upper bound: 54.4. Computed as $54 - 1.96 \\times (20/100)$ and $54 + 1.96 \\times (20/100)$.",
-    message = "The standard error divides by $\\sqrt{n}$, not $n$: it is $20/\\sqrt{100} = 2.0$, not $20/100 = 0.20$, so this interval is far too narrow."
-  ),
-  answer(
-    "Lower bound: 54.0, upper bound: 54.0. Computed as $54 - 1.96 \\times (20/\\sqrt{100}/100)$ and $54 + 1.96 \\times (20/\\sqrt{100}/100)$.",
-    message = "This divides the standard error by an extra factor of 100, so the interval collapses onto the sample mean. The standard error is $20/\\sqrt{100} = 2.0$."
-  ),
-  allow_retry = TRUE,
-  random_answer_order = TRUE,
-  try_again = "Work through the four steps: compute the standard error ($s / \\sqrt{n}$), compute the margin of error (1.96 times the standard error), then add and subtract from the sample mean."
-)
-```
-
-**Apply 8: Interpreting confidence level and width**
-
-```{r q-ci-width, echo=FALSE}
-question(
-  "Using the same democracy score data (mean = 54, s = 20, n = 100), a colleague computes a 99% confidence interval using the critical value of 2.576 instead of 1.96. She finds the interval is wider and says this makes it less useful. What is the flaw in her reasoning?",
-  correct = "Right. Width and usefulness are not the same thing --- a wider interval contains the true value more often.",
-  answer(
-    "Her reasoning is incomplete. A wider interval is less precise, but it contains the true parameter more often across repeated samples, and which matters more depends on the cost of missing it.",
-    correct = TRUE,
-    message = "The 99% interval, [48.8, 59.2], is wider than the 95% interval, [50.1, 57.9], but it misses the true parameter less often across repeated samples. Whether that is worth the extra width depends on what it costs to miss."
-  ),
-  answer(
-    "She is correct. A wider interval is always less informative because it is less precise.",
-    message = "A 99% interval is wider because it contains the true parameter in 99% of repeated samples rather than 95%. Whether that is worth the width depends on the context."
-  ),
-  answer(
-    "The wider interval means her data became less precise when she moved from 95% to 99% confidence.",
-    message = "The data and the standard error did not change. The interval widened because a 99% interval uses a larger critical value, 2.576 instead of 1.96."
-  ),
-  answer(
-    "Her reasoning confuses the confidence level with the probability that this particular interval contains the true value. A 99% interval does not mean there is a 99% probability the true mean is inside it.",
-    message = "That is a real misconception, but it is not the flaw here. Her error is treating width only as a cost, without counting the higher coverage it brings."
-  ),
-  allow_retry = TRUE,
-  random_answer_order = TRUE,
-  try_again = "What does a 99% interval guarantee that a 95% interval does not? Is wider always worse, or does it depend on what you need?"
-)
-```
-
-### The Connection Between Confidence Intervals and Hypothesis Tests
-
-Confidence intervals and hypothesis tests are built from the same sampling distribution, the same standard error and the same critical value, and when their levels match they reach the same conclusion about a null value. A 95% confidence interval marks the range of parameter values consistent with your data at the 0.05 level; a two-sided hypothesis test at $\alpha = 0.05$ asks whether the null value is one of them. If the null value falls outside the interval, the p-value is less than 0.05 and you reject the null; if it falls inside, the p-value is 0.05 or more and you fail to reject. The match holds for a two-sided test and a confidence interval built by the same method at the corresponding level --- a 95% interval with $\alpha = 0.05$, a 99% interval with $\alpha = 0.01$ --- and it means that once you have a confidence interval, you can read off the two-sided test without computing a separate p-value.
-
-The figure below uses the same kind of plot you saw earlier for the Gallup approval estimate --- a point and a horizontal interval --- but adds one new feature: the null hypothesis value, marked separately, so you can see directly whether it falls inside or outside the interval.
-
-```{r ci-ht-connection, echo=FALSE, warning=FALSE, message=FALSE, fig.cap="A 95% confidence interval of [50.1, 57.9] for the mean democracy score across 100 countries, with the null hypothesis value of 50 marked. Because the null value falls outside the interval, the corresponding two-sided hypothesis test at $\\alpha = 0.05$ rejects the null.", fig.alt="Horizontal dot-and-whisker plot showing a 95 percent confidence interval from 50.1 to 57.9 for the mean democracy score, drawn as a horizontal bar with a point at the center estimate of 54. An X to the left of the interval, at 50, marks the null hypothesis value. The X falls outside the bar, illustrating that the null value is excluded by the data."}
-ci_lower    <- 50.1
-ci_upper    <- 57.9
-ci_estimate <- 54.0
-null_value  <- 50
-
-connection_data <- tibble(
-  label    = "Sample estimate",
-  estimate = ci_estimate,
-  lower    = ci_lower,
-  upper    = ci_upper
-)
-
-ggplot(connection_data, aes(x = estimate, y = label)) +
-  geom_errorbarh(aes(xmin = lower, xmax = upper),
-                  height = 0.3, linewidth = 1, color = "#0072B2") +
-  geom_point(size = 3, color = "#0072B2") +
-  geom_point(aes(x = null_value, y = label),
-             shape = 4, size = 4, stroke = 1.3, color = "#D55E00") +
-  annotate("text", x = null_value, y = 1.35,
-           label = paste0("Null value\nH0: mean = ", null_value),
-           color = "#D55E00", size = 3.2, fontface = "bold", hjust = 0) +
-  annotate("text", x = ci_estimate, y = 0.65,
-           label = paste0("95% CI: [", ci_lower, ", ", ci_upper, "]"),
-           color = "#0072B2", size = 3.2, fontface = "bold") +
-  scale_y_discrete(expand = expansion(mult = c(0.6, 0.6))) +
-  labs(
-    title = "The Null Value Falls Outside the Confidence Interval",
-    subtitle = "So the equivalent hypothesis test rejects the null at alpha = 0.05",
-    x = "Mean Democracy Score (0-100 scale)",
-    y = NULL
-  ) +
-  theme_minimal() +
-  theme(axis.text.y = element_blank(),
-        axis.ticks.y = element_blank())
-```
-
-The null value (50, marked with the X) sits to the left of the entire interval --- it is not among the values consistent with the data at the 0.05 level. That is exactly the connection: when the null value falls outside the corresponding 95% confidence interval, the two-sided p-value is below 0.05. If the null value had fallen between the two ends of the bar instead, the test would fail to reject, because the null would be one of the plausible values given the data.
-
-**Apply 9: A confidence interval that contains the null**
+**Apply 7: A confidence interval that contains the hypothesized value**
 
 ```{r q-ci-contains-null, echo=FALSE}
 question(
-  "Another researcher, using the same measure, finds a mean democracy score of 52 with a standard deviation of 20 in 100 countries, giving a 95% confidence interval of [48.1, 55.9]. She is testing whether the mean differs from 50 at $\\alpha = 0.05$. What should she conclude?",
-  correct = "Right. The null value is inside the interval, and the interval names the values the data are consistent with.",
+  "Another researcher draws a simple random sample of 400 American adults and finds a mean rating of Congress of 48.2, with a standard deviation of 24. Her 95% confidence interval is [45.8, 50.6]. She is also testing whether the mean rating among all American adults differs from 50 at α = 0.05, using the same normal approximation and the same estimated standard error as her interval. What should she conclude?",
+  correct = "Right. The hypothesized value is inside the interval, so the data are consistent with it.",
   answer(
-    "Fail to reject the null: 50 lies inside the interval, and the interval names the plausible values.",
+    "Fail to reject the null: 50 lies inside the interval, so 50 is among the plausible values.",
     correct = TRUE,
-    message = "Every value from 48.1 to 55.9 is plausible given this evidence, and 50 is one of them. The interval says more than the test does --- it names the range --- but on the reject-or-not question the two always agree."
+    message = "Every value from 45.8 to 50.6 is plausible given this evidence, and 50 is one of them. The interval also shows how far from 50 the mean could plausibly be."
   ),
   answer(
-    "Reject the null, because the observed mean of 52 is above 50.",
-    message = "The observed mean is always somewhere; the question is whether it is far enough from 50 to be surprising. Here it is not."
+    "Reject the null, because the sample mean of 48.2 is below 50.",
+    message = "A sample mean below 50 does not necessarily provide sufficient evidence to reject the null hypothesis. The confidence interval contains 50."
   ),
   answer(
-    "Fail to reject, and conclude that the mean democracy score is 50.",
+    "Fail to reject, and conclude that the mean rating is 50.",
     message = "Failing to reject leaves 50 plausible; it does not single it out. Other values in the interval are consistent with the data too."
   ),
   answer(
-    "Fail to reject, but since most of the interval lies above 50, the data still show the mean is greater than 50.",
-    message = "Where the interval sits is not a second test. If 50 is inside it, the evidence does not rule 50 out."
+    "Fail to reject, but since most of the interval lies below 50, the data still show the mean is below 50.",
+    message = "Where the interval sits is not a second test. If 50 is inside the interval, the evidence does not rule 50 out."
   ),
   allow_retry = TRUE,
   random_answer_order = TRUE,
@@ -749,185 +619,332 @@ question(
 )
 ```
 
-## A Note on Inference with Complete Data
+## The Five-Step Hypothesis Testing Procedure
 
-Throughout this tutorial the examples have involved clear sampling situations: surveys of voters, samples of countries, bowls of colored balls. You have a subset of a larger population and you want to say something about the whole.
-
-But research in political science often uses data that cover every case in a defined population --- all 50 states and DC, all members of Congress in a given session, all countries in the world for a given year. Nothing was left out. Is inference even appropriate?
-
-It depends on what you are trying to do. If your question is purely descriptive --- "what is the mean voter turnout rate across U.S. states this year?" --- then you have the full population of interest and no inference is needed. The statistic you compute is the population parameter, not an estimate of it.
-
-But that is almost never the research question in political science. When you ask whether income inequality predicts polarization, whether stricter gun laws reduce crime rates, or whether states with higher education spending have better health outcomes, you are asking about a [relationship]{.important-text} --- a systematic pattern that could have looked different under different historical conditions. Inference is the tool for asking whether the observed pattern is strong enough to be unlikely if no systematic relationship existed.
-
-When you run a hypothesis test on such data, the p-value answers: **if there were truly no relationship between these variables, how surprising would it be to observe a pattern this strong in these data?** A small p-value means the pattern would be unlikely under the null. It does not prove causation, but it is evidence the relationship is not simply noise. Researchers therefore apply inferential tools to complete data when they treat the observed cases as one set of outcomes from a broader process that could have produced different ones. The research question has to say what that broader process is; asking about a relationship does not by itself make a test meaningful.
+The Sarah and Congress tests used different calculations: one simulated its null distribution, and the other used the normal approximation. They followed the same reasoning, however, and that reasoning can be organized as a sequence of steps. We call this sequence the [five-step hypothesis testing procedure]{.important-text}, and we use it for every test in the rest of the course.
 
 ::: {.important-note}
-**When to use inference with complete data**
+**The five-step hypothesis testing procedure**
 
-Use inference when your research question concerns a broader relationship or process and the observed cases can reasonably be treated as one set of outcomes from that process --- even if your data cover every case in a narrowly defined population. The p-value then answers: is this pattern strong enough to be unlikely under the null?
-
-Skip inference when your question is purely **descriptive** of a fixed, enumerable population at a specific point in time. If you want to know the mean turnout rate across all U.S. states last year, and you have data on all of them, the mean you compute is the answer --- no uncertainty to quantify.
+1. State the null hypothesis.
+2. State the alternative hypothesis.
+3. Run the appropriate statistical test and obtain the test statistic.
+4. Find the associated p-value.
+5. Decide whether to reject the null hypothesis and report the substantive conclusion.
 :::
 
-**Apply 10: Inference or no inference?**
+Step 3 deserves a word of explanation. In the Congress example, the test statistic was a z-statistic, but different tests use different test statistics. The output for the two tests that follow reports one labeled X-squared and one labeled t. Tutorials 12 and 13 explain these test statistics; here, you do not need to know how they are calculated. Each serves the same purpose as the z-statistic: it measures how far the data are from what the null hypothesis predicts, and R uses it to find the p-value. Whatever the test statistic, you read the p-value and make the decision exactly as before.
 
-```{r q-states-inference, echo=FALSE}
-question(
-  "A researcher has data on all 50 U.S. states and DC for a given year --- every state is included, nothing is left out. She conducts two analyses. Analysis 1: She computes the mean percentage of the population living in poverty across all 51 observations and reports it as a descriptive fact. Analysis 2: She runs a regression testing whether states with higher poverty rates have lower voter turnout, and reports a p-value. For which analysis is statistical inference appropriate, and why?",
-  correct = "Right. Describing the cases you have needs no inference; claiming a relationship holds beyond them does.",
-  answer(
-    "Inference is appropriate for both. Any time you compute a statistic from data you need a p-value to know if it is meaningful.",
-    message = "When the question is descriptive and the data cover every case, the statistic you compute is the population parameter. Inference is needed only for conclusions about a relationship or process beyond these cases."
-  ),
-  answer(
-    "Inference is appropriate for neither. Because all 50 states and DC are in the data, both analyses describe a complete population and no inference is needed.",
-    message = "That holds for Analysis 1 but not Analysis 2. A question about whether poverty predicts turnout treats the 51 cases as one set of outcomes from a broader process, and inference asks whether the pattern would be surprising if no relationship existed."
-  ),
-  answer(
-    "Inference is appropriate for Analysis 2 but not Analysis 1. Describing all 51 observations needs no inference; drawing conclusions about a broader process does.",
-    correct = TRUE,
-    message = "The mean of all 51 observations is the population parameter, so Analysis 1 needs no inference. Analysis 2 asks about a relationship that could have come out differently, and inference asks whether the observed pattern would be surprising if there were none."
-  ),
-  answer(
-    "Inference is appropriate for Analysis 1 but not Analysis 2. Means require inference; regression results describe the data directly.",
-    message = "This is backwards. The mean of all 51 observations is the parameter, while the regression asks about a relationship that extends beyond these cases."
-  ),
-  allow_retry = TRUE,
-  random_answer_order = TRUE,
-  try_again = "For each analysis, ask: is this a descriptive claim about a known population, or a claim about a relationship or process that extends beyond the data?"
-)
+Two reminders apply to every test. Hypotheses concern parameters or relationships in the population or process we want to learn about, not statistics observed in our data. And the significance level is chosen before the test is run, not after the p-value is known. R will calculate the test statistic and the p-value for us. Our responsibilities as researchers are to formulate the hypotheses, select the appropriate test, and interpret its results. The two sections that follow illustrate the five steps with tests you will run in R.
+
+## Testing a Single Proportion
+
+Suppose a country is considering a proposal to introduce compulsory voting, and a polling organization draws a simple random sample of 800 eligible voters. Of these, 426 support the proposal. The survey is hypothetical, constructed for this tutorial rather than taken from a published study. The research question is whether a majority of all eligible voters in the country support introducing compulsory voting. To answer it, we use a [one-sample proportion test]{.important-text}, which evaluates a hypothesis about a single proportion. The uncertainty here is sampling uncertainty: a different random sample of 800 eligible voters would have produced a different sample proportion.
+
+### Steps 1 and 2: State the Hypotheses
+
+The parameter $\pi$ is the proportion of all eligible voters in the country who support the proposal.
+
+- **Null hypothesis** $(H_0: \pi = 0.50)$: Half of all eligible voters support the proposal.
+- **Alternative hypothesis** $(H_A: \pi > 0.50)$: A majority of eligible voters support the proposal.
+
+The research question asks whether a majority support the proposal, which specifies a direction, so the alternative is one-tailed. Only a sample proportion well above 0.50 would count as evidence against the null hypothesis.
+
+### Step 3: Run the Test
+
+R conducts a one-sample proportion test with the function `prop.test()`. Rather than the sample proportion itself, `prop.test()` takes the two counts that make it up: the number of observations with the outcome of interest and the total number of observations. The sample proportion is the first count divided by the second, here 426/800 = 0.5325. We need to specify the following arguments:
+
+- `x`: the number of observations with the outcome of interest, here the 426 supporters
+- `n`: the total number of observations, here 800
+- `p`: the hypothesized population proportion from the null hypothesis, here 0.50. This `p` is not the p-value; R calculates the p-value for us.
+- `alternative`: the alternative hypothesis, which is `"greater"` when it states that the proportion is greater than the hypothesized value, `"less"` when it states that the proportion is less, and `"two.sided"` for a two-tailed alternative
+
+**Run and observe 8: Test whether a majority support compulsory voting**
+
+```{r ex-prop-test, exercise=TRUE, exercise.cap="Run and observe 8"}
+prop.test(x = 426, n = 800, p = 0.50, alternative = "greater")
 ```
+
+### Steps 4 and 5: Find the p-value, Decide, and Report the Result
+
+R's output reports the test in several pieces:
+
+- `X-squared = 3.2513` is the test statistic for this test. Tutorial 12 explains where the label comes from; here, what matters is that R uses it to find the p-value.
+- `p-value = 0.03568` is the p-value, approximately 0.036.
+- Under `sample estimates`, `p` is the sample proportion, 0.5325.
+- The confidence interval extends from approximately 0.503 to 1. Because this is a one-tailed test asking whether support exceeds one half, R provides a lower confidence bound.
+
+The p-value of 0.036 is less than 0.05, so we reject the null hypothesis. The survey provides statistically significant evidence that a majority of eligible voters support introducing compulsory voting. The estimated proportion is 0.5325, or 53.25%, but the lower confidence bound is only slightly above 0.50. The evidence is therefore consistent with a very narrow majority.
+
+## Testing a Single Mean
+
+On average, how close do national legislatures come to equal representation of women and men? The **ipu** data, from the Inter-Parliamentary Union, record the percentage of members who are women (**women_percent**) in the lower house of each country's national parliament, or in its only chamber where the parliament has one chamber. To answer the question, we use a [one-sample t-test]{.important-text}, which evaluates a hypothesis about a single mean.
+
+The uncertainty here is process uncertainty. The data cover 193 countries, and **women_percent** is missing for 8 of them, so we observe the percentage for 185 legislatures. These are not a random sample, and we cannot assume that the 8 missing legislatures resemble the others. We could describe the mean percentage across the 185 legislatures without inference. Our question, however, concerns what the political processes that produced these percentages tend to produce, and those processes could have produced different percentages: an election could have turned out differently, or parties could have nominated different candidates.
+
+### Steps 1 and 2: State the Hypotheses
+
+The parameter $\mu$ is the expected mean percentage of seats held by women in these legislatures under the political processes that generated the observed outcomes.
+
+- **Null hypothesis** $(H_0: \mu = 50)$: The political processes produce, on average, equal representation of women and men.
+- **Alternative hypothesis** $(H_A: \mu \neq 50)$: The expected mean percentage of seats held by women differs from 50.
+
+The research question concerns how close legislatures come, on average, to equal representation, not whether they favor women or men. A mean percentage well above 50 or well below it would count as evidence against equal representation, so the alternative is two-tailed.
+
+### Step 3: Run the Test
+
+R conducts a one-sample t-test with `t.test()`. Its first argument is the variable, written `ipu$women_percent` to tell R which data frame contains it. The argument `mu` gives the hypothesized mean from the null hypothesis, and `alternative` takes the same three values as in `prop.test()`; here it is `"two.sided"`. `t.test()` leaves out the 8 missing values and uses the 185 observed percentages.
+
+**Run and observe 9: Test whether legislatures have equal representation, on average**
+
+```{r ex-t-test, exercise=TRUE, exercise.cap="Run and observe 9"}
+t.test(ipu$women_percent, mu = 50, alternative = "two.sided")
+```
+
+### Steps 4 and 5: Find the p-value, Decide, and Report the Result
+
+The output again reports the test statistic, the p-value, a confidence interval and the estimate:
+
+- `t = -24.439` is the test statistic. Like the z-statistic, it measures the distance between the point estimate and the hypothesized value in estimated standard errors. Here, the estimate lies more than 24 standard errors below 50. Tutorial 13 explains the t-statistic and how R uses it to find the p-value.
+- `p-value < 2.2e-16` indicates an extremely small p-value. In reporting our results, we can write p < 0.001.
+- The 95% confidence interval extends from 24.81 to 28.57.
+- Under `sample estimates`, `mean of x` is the estimated mean percentage of seats held by women, 26.69.
+
+The p-value is far below 0.05, so we reject the null hypothesis. The data provide strong evidence against the hypothesis that these political processes produce, on average, equal representation of women and men. The estimated mean is 26.7%, and the 95% confidence interval runs from 24.8% to 28.6%: every plausible value lies more than 20 percentage points below equal representation. The test concerns the average across legislatures. Individual legislatures vary widely, from none to 63.75% women.
 
 ## Check Your Understanding
 
-These last questions step back from the calculations and ask about the reasoning behind them. Focus on what a test result allows you to conclude and what it does not, and on where the probability in a p-value comes from.
+The questions below ask you to choose and read hypothesis tests, apply the decision rule, and interpret results without going beyond what the evidence supports.
 
-**Apply 11: What failing to reject does not mean**
-
-```{r q-fail-to-reject, echo=FALSE}
-question(
-  "A researcher tests whether states with higher education
-  spending have better health outcomes and obtains a p-value
-  of 0.21. A colleague concludes that the study has shown
-  there is no relationship between the two. What is wrong
-  with that conclusion?",
-  correct = "Right. A test can give you grounds to rule the null out, never grounds to rule it in.",
-  answer(
-    "Failing to reject the null is not the same as showing
-    the null is true.",
-    correct = TRUE,
-    message = "Failing to reject means the data are not
-    surprising if the null were true. They are consistent with
-    no relationship, but also with a range of relationships too
-    small or too uncertain to detect with this evidence."
-  ),
-  answer(
-    "Nothing is wrong. A p-value above 0.05 is how a study
-    shows that no relationship exists.",
-    message = "This is the most common misreading of a
-    hypothesis test. The test asks only whether the evidence
-    is surprising under the null; it has no way of confirming
-    the null is true."
-  ),
-  answer(
-    "The colleague should have used a larger alpha, which
-    would have made the result significant.",
-    message = "Alpha is chosen before the test as a standard
-    of evidence, not adjusted afterward to reach a preferred
-    conclusion. Choosing it to change the verdict defeats its
-    purpose."
-  ),
-  answer(
-    "The colleague is wrong because 0.21 is close enough to
-    0.05 that more data would certainly produce a significant
-    result.",
-    message = "More data narrows the interval and can change
-    the verdict, but nothing guarantees which way. If there is
-    no relationship, more data makes that clearer rather than
-    reversing it."
-  ),
-  allow_retry = TRUE,
-  random_answer_order = TRUE,
-  try_again = "Think about what the test actually compares your data against, and what a result that is unsurprising under the null does and does not establish."
-)
-```
-
-**Apply 12: Where the probability comes from**
+**Apply 10: Testing when every case is observed**
 
 ```{r q-null-probability, echo=FALSE}
 question(
-  "A researcher examines whether Supreme Court justices vote
-  with the president who appointed them more often than they
-  vote against. She has every vote by every justice in a full
-  term --- nothing was sampled. She tests against the null
-  that a justice is equally likely to vote either way. Where
-  does the probability behind her p-value come from?",
-  correct = "Right. The null describes a process, and the probabilities follow from that description.",
+  "In one U.S. state, a separate lottery in each race decides which candidate's name is listed first on the ballot. A researcher collects every two-candidate race for the state legislature in that state over twenty years. Nothing was sampled. She tests the null hypothesis that the candidate listed first and the candidate listed second are equally likely to win. Does a hypothesis test make sense when she has observed every race?",
+  correct = "Right. A test makes sense whenever the outcomes could have turned out differently, whether or not the data are a sample.",
   answer(
-    "From the null hypothesis itself, which describes a
-    process specific enough to say what results it would
-    produce.",
+    "Yes. Although she observed every race, her question is whether ballot position is related to the chance of winning, not just what happened.",
     correct = TRUE,
-    message = "The null says each vote is like a coin flip,
-    and that claim is what makes it possible to work out how
-    often a term's worth of votes would come out as lopsided
-    as hers. No sampling is involved anywhere in the
-    calculation."
+    message = "Her question concerns the process that decides elections, not only the races she observed. Because a separate lottery sets the ballot order in each race, if ballot position does not matter, the first-listed candidate wins each race with probability 0.5. That tells her how often a result as lopsided as hers would occur if ballot position did not matter."
   ),
   answer(
-    "From treating the justices as a random sample drawn from
-    all the justices who might have served.",
-    message = "Nothing was sampled, and the test does not
-    require it. Inventing a population to have sampled from is
-    exactly the move that makes inference on complete data
-    look contrived."
+    "No. Because she observed every race in those twenty years, there is no uncertainty and a p-value has no meaning.",
+    message = "She observed every race, but her question is whether ballot position affects who wins. The lottery could have listed the other candidate first in any race, so the outcomes could have turned out differently."
   ),
   answer(
-    "Nowhere. Because she observed every vote, there is no
-    uncertainty and the p-value has no meaning.",
-    message = "She has every vote in the term, so a purely descriptive question would need no inference. But her question is about how justices vote, and the term she observed is one set of outcomes from that process."
+    "No. A hypothesis test makes sense only when the data are a random sample drawn from a larger population.",
+    message = "Nothing was sampled, and a test does not require a sample. Her question is about the process that decides elections, and the outcomes of those races could have turned out differently."
   ),
   answer(
-    "From the Central Limit Theorem, which supplies
-    probabilities whatever the data are.",
-    message = "The CLT describes the shape of a sampling
-    distribution. It does not tell you what the null predicts,
-    which is what a p-value is computed against."
+    "Yes, and because she observed every race, the test can establish for certain whether ballot position matters.",
+    message = "A hypothesis test never establishes anything for certain, and observing every race does not change that. The test tells her how surprising her result would be if ballot position did not matter."
   ),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "The null says each vote is like a coin flip. What does that claim let you calculate, and does it require anyone to have sampled anything?"
+  try_again = "What does the null hypothesis say about the first-listed candidate's chance of winning each race? Does that require a sample?"
+)
+```
+
+**Apply 11: Significance and size**
+
+```{r q-sig-size, echo=FALSE}
+question(
+  "A survey of 40,000 randomly sampled American adults finds a mean rating of the Supreme Court of 50.4 on a 0 to 100 feeling thermometer, with a 95% confidence interval of [50.2, 50.6]. A two-tailed test of whether the mean differs from 50 gives p < 0.001. Which conclusion is warranted?",
+  correct = "Right. Statistical significance does not tell you whether a difference is substantively important.",
+  answer(
+    "The evidence that the mean differs from 50 is strong, but every value in the interval is close to 50.",
+    correct = TRUE,
+    message = "With 40,000 respondents the standard error is very small, so even a small difference is statistically significant. Whether departures this small from 50 matter is a separate judgment."
+  ),
+  answer(
+    "American adults feel substantially warmer than neutral toward the Court, because p is below 0.001.",
+    message = "The p-value measures the strength of the evidence against the null hypothesis, not the size of the difference. The interval contains only values close to 50."
+  ),
+  answer(
+    "The result cannot be statistically significant, because the estimate of 50.4 is so close to 50.",
+    message = "Significance depends on distance in standard errors. With a standard error of about 0.1, 50.4 lies about 4 standard errors from 50."
+  ),
+  answer(
+    "The test shows that the mean rating of the Court among all American adults is exactly 50.4.",
+    message = "The test evaluates the hypothesized value of 50. The estimate is 50.4, and the interval contains the values consistent with the evidence."
+  ),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "What does the p-value tell you, and what does the interval tell you about the size of the difference?"
+)
+```
+
+**Apply 12: Precision and the strength of evidence**
+
+```{r q-precision-evidence, echo=FALSE}
+question(
+  htmltools::HTML(paste0(
+    "<p>Two polls use simple random samples to estimate the proportion of a state's voters who support a ballot measure. Both find 0.46.</p>",
+    "<table class='qpa-table compact'>",
+    "<caption>Two Polls of the Same State</caption>",
+    "<thead><tr>",
+    "<th class='qpa-corner' scope='col'><span class='visually-hidden'>Quantity</span></th>",
+    "<th scope='col'>Poll A</th>",
+    "<th scope='col'>Poll B</th>",
+    "</tr></thead><tbody>",
+    "<tr><th scope='row'>Sample size</th><td>400</td><td>2,500</td></tr>",
+    "<tr><th scope='row'>95% confidence interval</th><td>[0.41, 0.51]</td><td>[0.44, 0.48]</td></tr>",
+    "</tbody></table>",
+    "<p>Each poll is used for a two-tailed test, at &alpha; = 0.05, of whether the proportion differs from 0.5. The intervals and tests use corresponding methods. Which statement is correct?</p>"
+  )),
+  correct = "Right. The same estimate can be statistically significant or not, depending on its precision.",
+  answer(
+    "Poll B provides statistically significant evidence that the proportion differs from 0.5 and Poll A does not, because Poll B's estimate is more precise.",
+    correct = TRUE,
+    message = "0.5 lies inside Poll A's interval and outside Poll B's. The estimates are identical; Poll B's larger sample gives a smaller standard error."
+  ),
+  answer(
+    "The two polls provide the same evidence about whether the proportion differs from 0.5, because both found an estimate of 0.46.",
+    message = "The evidence depends on the estimate's distance from 0.5 in standard errors, and Poll B's standard error is much smaller."
+  ),
+  answer(
+    "Poll A's interval is wider because it was built with a higher confidence level, so its test is the stricter of the two.",
+    message = "Both are 95% intervals. Poll A's is wider because its sample is smaller."
+  ),
+  answer(
+    "Poll A provides stronger evidence that the proportion differs from 0.5, because its wider interval is more likely to contain the true proportion.",
+    message = "Both procedures contain the parameter in about 95% of repetitions. A wider interval reflects less precision, not stronger evidence."
+  ),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "Where does 0.5 fall relative to each interval, and why are the intervals different widths?"
+)
+```
+
+**Apply 13: Two studies that fail to reject**
+
+```{r q-two-intervals, echo=FALSE}
+question(
+  htmltools::HTML(paste0(
+    "<p>Two studies estimate the difference in mean turnout, in percentage points, between states that do and do not allow same-day voter registration.</p>",
+    "<table class='qpa-table compact'>",
+    "<caption>Two Studies of Same-Day Registration and Turnout</caption>",
+    "<thead><tr>",
+    "<th class='qpa-corner' scope='col'><span class='visually-hidden'>Quantity</span></th>",
+    "<th scope='col'>Study A</th>",
+    "<th scope='col'>Study B</th>",
+    "</tr></thead><tbody>",
+    "<tr><th scope='row'>Estimated difference</th><td>0.5</td><td>0.5</td></tr>",
+    "<tr><th scope='row'>95% confidence interval</th><td>[&minus;0.3, 1.3]</td><td>[&minus;8.5, 9.5]</td></tr>",
+    "</tbody></table>",
+    "<p>Both studies fail to reject the null hypothesis of no difference at &alpha; = 0.05. Which conclusion do the two studies support?</p>"
+  )),
+  correct = "Right. Failing to reject can mean very different things depending on how precise the estimate is.",
+  answer(
+    "Study A is consistent only with small effects on turnout, while Study B is too imprecise to tell whether the effect is small or large.",
+    correct = TRUE,
+    message = "Study A's interval runs from -0.3 to 1.3 points, so any effect of same-day registration is likely small. Study B's interval runs from -8.5 to 9.5 points, so its evidence is consistent with no effect, a large positive effect or a large negative effect. Neither study shows that there is no effect."
+  ),
+  answer(
+    "Both studies show that same-day registration has no effect on turnout, because neither study rejects the null hypothesis of no difference.",
+    message = "Failing to reject the null hypothesis does not show that it is true. Each study only lacks sufficient evidence of a difference, and Study B lacks it largely because its estimate is so imprecise."
+  ),
+  answer(
+    "The two studies support the same conclusion, because both estimate a 0.5-point difference and both fail to reject the null hypothesis.",
+    message = "The estimates and decisions match, but the intervals do not. Study B's interval is more than ten times as wide, so it rules out far fewer possible effects than Study A's."
+  ),
+  answer(
+    "Study B provides stronger evidence than Study A that same-day registration has no effect on turnout, because its interval is wider.",
+    message = "A wider interval reflects less precision, not stronger evidence. Study B's interval contains many values far from zero, so it says less about the effect than Study A's."
+  ),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "Compare the widths of the two intervals. What range of effects is each study consistent with, and does either show that there is no effect?"
+)
+```
+
+**Apply 14: Choosing the command**
+
+```{r q-prop-test-command, echo=FALSE}
+question(
+  "A researcher draws a simple random sample of 1,000 eligible voters in Germany. Of those surveyed, 540 support lowering the voting age to 16. She wants to determine whether a majority of eligible voters support the proposal. Which of the following R commands conducts the appropriate hypothesis test?",
+  correct = "Right. The test compares the 540 supporters out of 1,000 with the hypothesized proportion of 0.5, and the alternative predicts more than half.",
+  answer(
+    "`prop.test(x = 540, n = 1000, p = 0.5, alternative = \"greater\")`",
+    correct = TRUE,
+    message = "`x` is the number of supporters, `n` is the sample size, `p` is the proportion stated by the null hypothesis, and `\"greater\"` matches the question of whether a majority support the proposal."
+  ),
+  answer(
+    "`prop.test(x = 540, n = 1000, p = 0.54, alternative = \"greater\")`",
+    message = "0.54 is the sample proportion, 540/1,000. The `p` argument takes the proportion stated by the null hypothesis, 0.5."
+  ),
+  answer(
+    "`prop.test(x = 540, n = 1000, p = 0.5, alternative = \"less\")`",
+    message = "The research question asks whether more than half support the proposal, so the alternative is that the proportion is greater than 0.5."
+  ),
+  answer(
+    "`prop.test(x = 1000, n = 540, p = 0.5, alternative = \"greater\")`",
+    message = "`x` is the number of observations with the outcome of interest, 540, and `n` is the total number of observations, 1,000."
+  ),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "Which number is the count of supporters, which is the sample size, which proportion does the null hypothesis state, and which direction does the research question predict?"
+)
+```
+
+**Apply 15: Reading a one-sample t-test**
+
+```{r q-canada-trust, echo=FALSE}
+question(
+  "In a simple random sample of adults in Canada, respondents rate their trust in parliament on a scale from 0 (no trust at all) to 10 (complete trust). The sample mean is 5.3. A researcher conducts a one-sample t-test to determine whether the population mean exceeds the midpoint of the scale. The p-value is 0.08. What should she conclude at a significance level of 0.05?",
+  correct = "Right. A p-value above the significance level means the evidence is not sufficient to reject the null hypothesis.",
+  answer(
+    "The data do not provide sufficient evidence to conclude that the population mean exceeds 5.",
+    correct = TRUE,
+    message = "0.08 is greater than 0.05, so she fails to reject the null hypothesis that the population mean is 5. That does not show the mean is 5; the evidence is not strong enough to conclude that it exceeds 5."
+  ),
+  answer(
+    "The population mean exceeds 5, because the sample mean of 5.3 is above the midpoint of the scale.",
+    message = "The sample mean is a statistic. Whether it provides sufficient evidence about the population mean depends on the p-value, and 0.08 is greater than 0.05."
+  ),
+  answer(
+    "The population mean is 5, because the test failed to reject the null hypothesis at the 0.05 level.",
+    message = "Failing to reject the null hypothesis does not show that it is true. It means the evidence is not sufficient to reject it."
+  ),
+  answer(
+    "The data provide sufficient evidence that the population mean exceeds 5, because 0.08 is close to 0.05.",
+    message = "The decision rule compares the p-value with the significance level chosen in advance. 0.08 is greater than 0.05, so she fails to reject."
+  ),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "Compare the p-value with 0.05. What does the decision rule say, and what does that decision allow her to conclude?"
 )
 ```
 
 ## The Takeaways
 
-This tutorial covered the two main tools of statistical inference. Here is what to carry forward.
+Finding a relationship or difference in our data is not necessarily sufficient evidence that the relationship or difference exists more generally. Hypothesis testing helps us evaluate the strength of our evidence by taking into account the uncertainty surrounding our estimates.
 
-**Two tools, one foundation.** Both hypothesis tests and confidence intervals are built on the same machinery from Tutorial 10: the sampling distribution, the standard error, and the CLT. They simply answer different questions. A [hypothesis test]{.important-text} asks: could this result have arisen if the null were true? The [p-value]{.important-text} quantifies how surprising your result would be if the null hypothesis were true. A [one-sided]{.important-text} alternative predicts a direction and a [two-sided]{.important-text} alternative does not; the choice follows from the research question and decides which extreme results count against the null. A [confidence interval]{.important-text} asks: what range of values for the population parameter is consistent with my data? For a two-sided test at a [significance level]{.important-text} of $\alpha = 0.05$, using the same model and assumptions, the hypothesis test and the [95% confidence interval]{.important-text} reach the same reject/fail-to-reject conclusion about the null value.
+A [hypothesis test]{.important-text} evaluates a claim about a parameter by asking how surprising our observed result would be if that claim were true. The [null hypothesis]{.important-text} specifies the claim we evaluate, while the [alternative hypothesis]{.important-text} expresses the competing claim. A [one-tailed]{.important-text} alternative specifies a direction; a [two-tailed]{.important-text} alternative does not.
 
-**How a confidence interval is built.** Start at the point estimate and go out in both directions by the [margin of error]{.important-text}, which is the [critical value]{.important-text} times the standard error. The critical value comes from the [confidence level]{.important-text} you choose --- 1.96 for 95%, 2.576 for 99% --- so raising the confidence level widens the interval. That is the basic trade-off in confidence intervals: higher confidence requires a wider interval, because you ask the procedure to contain the true parameter more often, and which you want depends on what it costs to be wrong.
+The [null distribution]{.important-text} is the sampling distribution of a statistic if the null hypothesis were true. It allows us to determine how unusual our observed result would be under the null hypothesis. A [test statistic]{.important-text} is a quantity computed from the data that we use to evaluate the null hypothesis. For example, the [z-statistic]{.important-text} measures how far the point estimate lies from the hypothesized value in standard errors.
 
-**Four things to remember when interpreting results.**
+The [p-value]{.important-text} is the probability of obtaining a result at least as extreme as the one observed, assuming the null hypothesis were true. Other things being equal, the smaller the p-value, the stronger the statistical evidence against the null hypothesis. It is not the probability that the null hypothesis is true.
 
-- A p-value is not the probability the null hypothesis is true --- it is the probability of observing your result, or something more extreme, if the null were true.
-- Failing to reject the null is not the same as accepting it; it means the data are not sufficiently surprising under the null, not that the null is proven correct.
-- A 95% confidence interval does not mean there is a 95% probability the true value is in this particular interval; it means 95% of intervals constructed this way will contain the true value across repeated samples.
-- Statistical significance and practical importance are not the same thing --- a result can be [statistically significant]{.important-text} but substantively trivial, or practically important but not yet significant with the sample size available.
+We choose a [significance level]{.important-text} $(\alpha)$ before conducting a test. When the p-value is below that level, the result is [statistically significant]{.important-text}, and we reject the null hypothesis. When we fail to reject the null hypothesis, we have insufficient evidence against it, which does not imply that it is true. Either decision can be wrong. A [Type I error]{.important-text} rejects a null hypothesis that is true, and $\alpha$ limits the probability of making one: a test at $\alpha = 0.05$ is designed to reject a true null hypothesis no more than 5% of the time. A [Type II error]{.important-text} fails to reject a null hypothesis that is false. Because we limit the probability of a Type I error, we require strong evidence before rejecting the null hypothesis.
 
+Statistical significance and substantive importance are different. A small difference estimated precisely can be statistically significant, while a much larger difference estimated imprecisely may not be. Judging substantive importance requires knowledge of the subject under investigation and consideration of the magnitude of the estimated relationship or difference.
 
-**When complete data still needs inference.** Political science data often cover every case in a defined population --- all 50 states, all members of a Congress, all countries in a year --- and nothing was sampled. Whether inference applies depends on the question, not on how the data were collected. A purely descriptive question about those cases at that moment needs none: you have the answer. But when you ask whether one thing predicts another, you are asking about a [relationship]{.important-text} --- a systematic pattern that could have come out differently under different conditions --- and inference is what lets you ask how compatible the observed pattern is with a specified null model for that broader process.
+Confidence intervals and hypothesis tests provide complementary information. A hypothesis test evaluates a particular claim about the parameter, while a confidence interval provides a range of plausible values for it. When a two-tailed test and a confidence interval use corresponding statistical methods and corresponding significance and confidence levels (such as 0.05 and 95%), we reject the null hypothesis if its hypothesized value falls outside the interval.
 
-**Organizing what you've learned into five steps.** Every hypothesis test you have just learned about --- and every one you will see in the tutorials that follow --- uses the same pieces: a [null hypothesis]{.important-text}, an [alternative hypothesis]{.important-text}, a p-value computed from a [null distribution]{.important-text}, and a decision based on comparing that p-value to a threshold. Starting in the next tutorial, those pieces are organized into five explicit steps: state $H_0$, state $H_A$, run the test, find the p-value, and decide. The ideas are not new --- you already have them --- but the five-step structure will make the same logic easier to apply consistently, test after test.
+The [five-step hypothesis testing procedure]{.important-text} provides a framework for conducting a hypothesis test: state the null hypothesis, state the alternative hypothesis, run the appropriate test, find the p-value, and draw a conclusion.
 
+A [one-sample proportion test]{.important-text} evaluates a hypothesis about a single proportion, while a [one-sample t-test]{.important-text} evaluates a hypothesis about a single mean. Although different hypothesis tests use different test statistics and null distributions, the underlying reasoning is the same.
+
+R calculates test statistics and p-values for us. As researchers, we are responsible for selecting an appropriate test, interpreting its results, and drawing conclusions that do not go beyond what our evidence supports.
 
 ```{r tutorial-success-banner-11, results="asis", echo=FALSE}
 cat('
 <p class="tutorial-complete"
    role="status"
-   aria-label="Terrific work! You can now apply hypothesis tests and confidence intervals, the core tools of statistical inference.">
+   aria-label="Terrific work! You can now explain the logic of hypothesis testing and conduct and interpret one-sample tests of proportions and means in R.">
   <span aria-hidden="true">🎉</span>
-  Terrific work! You can now apply hypothesis tests and confidence intervals, the core tools of statistical inference.
+  Terrific work! You can now explain the logic of hypothesis testing and conduct and interpret one-sample tests of proportions and means in R.
 </p>
 ')
 ```

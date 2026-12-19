@@ -2,31 +2,36 @@
 title: "Logic of Inference"
 tutorial:
   id: "10-Logic-Inference"
-  version: "1.0.0"
+  version: "2.0.0"
 output:
   QPATutorialsCourse::qpa_tutorial:
     progressive: true
     allow_skip: true
 runtime: shiny_prerendered
 description: >
-  Sampling variation, sampling distributions, the Central Limit Theorem, and the standard error.
+  Sampling variation, sampling distributions, the Central Limit Theorem, the standard error, and confidence intervals.
 ---
 
 ## Overview {#main-content}
 
-Political research is almost never about the cases in front of you. A survey of 1,500 respondents is interesting for what it suggests about millions of voters; forty countries are interesting for what they suggest about how countries behave in general. The gap between the cases you observed and the ones you want to talk about is unavoidable, and it is not a defect in the data --- it is the condition under which nearly all empirical work is done. What matters is being able to say how much that gap should temper a conclusion.
+Describing political data can reveal a great deal about the political world: who holds elected office, how citizens participate in politics, and how government policies are implemented. Identifying patterns in the data, comparing groups, and examining relationships between variables all serve that purpose. When we have data on every member of Congress, for example, we can determine how well its membership reflects the diversity of the American public.
 
-This tutorial covers the reasoning that makes such a statement possible. The gap it addresses takes two forms. Sometimes you observe only a fraction of the cases you care about, as in a survey, and a different sample would have produced somewhat different numbers. Sometimes you observe every case in a set --- all fifty states, all countries in a given year --- but the claim you want to make is about a relationship that could have come out differently. The same reasoning handles both, and this tutorial builds it in the first case, where the variation is easiest to see. You will see that variation directly by drawing samples over and over, watch the pattern the sample statistics form, and arrive at the standard error --- the number that says how far a sample estimate typically falls from the truth. Nothing here is a hypothesis test; every test in the tutorials that follow is built on what this one establishes.
+But many political questions require us to learn something beyond what we observe. Do most Americans approve of the president? Typically, we interview only a small fraction of American adults and use their responses to learn about the population as a whole. Do voters punish the party in power when the economy weakens? Even if we examine election results in every state, we are interested in a relationship that extends beyond the results of any one election.
+
+Answering these questions requires [statistical inference]{.important-text}: using the data we have to learn about a population we observe only in part or about the process that produced the outcomes we observe. The challenge is that the evidence we have could have turned out differently. A different sample of American adults might have given a different approval rate. If an election could be held again, the results might differ even if economic conditions remained the same. How much, then, can we learn from the data we actually have?
+
+In this tutorial, you will investigate how estimates vary, what makes some estimation procedures better than others, and how we can quantify the uncertainty in an estimate. You will use what you learn to construct and interpret confidence intervals and consider how uncertainty affects the conclusions we draw from political research.
 
 In this tutorial you will learn to:
 
-* Explain the difference between a sample statistic and a population parameter, and what a point estimate is
-* Describe what sampling variation is and why it makes statistical inference necessary
-* Distinguish the population distribution, the sample distribution, and the sampling distribution
-* Explain why sample means and proportions from random samples are centered on the corresponding population parameters
-* Describe how sample size affects the precision of a sample estimate and why
-* Explain what the Central Limit Theorem says about the shape of a sampling distribution, and why that shape lets you say how far an estimate is likely to fall from the population parameter
-* Define the standard error and explain what determines its size
+* Distinguish a statistic from a parameter, and explain when a statistic is a point estimate
+* Explain why an estimate might differ from the parameter, and identify whether a study faces sampling uncertainty, process uncertainty, both, or neither
+* Describe how estimates vary across repetitions of the research, and distinguish the population distribution, the sample distribution, and the sampling distribution
+* Explain what makes a good estimator --- whether it is unbiased and how precise it is
+* Define the standard error and explain how population variability and sample size determine its size
+* Explain what the Central Limit Theorem says about the shape of a sampling distribution, and explain how the center, spread and shape of a sampling distribution together let you use the Empirical Rule to say how far an estimate is likely to fall from the parameter
+* Construct a confidence interval for a mean or a proportion, and explain how the confidence level, population variability and sample size determine its width
+* Interpret confidence intervals and explain what they tell us about a parameter
 
 ```{r setup, include=FALSE}
 library(learnr)
@@ -132,87 +137,84 @@ virtual_prop_red500 <- repeated_samples500 %>%
   mutate(p = red / 500)
 ```
 
-## Populations and Samples
+## What Can We Learn from Our Data?
 
-Much research in political science involves more cases than we can observe --- all voters, all countries, all historical moments. The concepts in this section give us the vocabulary to think precisely about that gap between what we have and what we want to know.
+When a survey reports that 30% of American adults approve of the president, what exactly does that number tell us, and what can we learn from it?
 
-A [population]{.important-text} is the full set of cases you want to draw conclusions about. It could be all voters in a presidential election, all countries in the world, all U.S. states across time, or all adults living in a particular city. The population is defined by your research question, not by your data.
+### What We Compute and What We Want to Know
 
-A [sample]{.important-text} is the subset of the population you actually observe. A survey of 1,200 American adults is a sample drawn from the population of all American adults. Forty countries chosen at random from all the countries in the world are a sample in the same sense. When your data are a sample, they give you a partial view of the population you care about --- and that gap is what the rest of this tutorial is about.
+A [statistic]{.important-text} is a quantity computed from the data, such as a proportion, a mean or a correlation. A [parameter]{.important-text} is the quantity we want to learn about: a characteristic of a population or a feature of the process that produced the outcomes. When a statistic is used to learn about a parameter whose value we do not know, it is a [point estimate]{.important-text} of that parameter: a single number used as the best guess of the parameter's value.
 
-<img src="images/PopulationSample.png"
-     alt="Diagram showing a large cloud labeled Population containing many figures, with an arrow pointing down to a smaller cloud labeled Sample containing fewer figures. Population is defined as the universe of cases we want to describe, for example all voters in the 2016 presidential election. Sample is defined as the number of cases drawn from the population for study, for example a sample survey of 1,000 voters."
-     style="max-width: 85%; height: auto; margin: 1.4rem auto; display: block;">
+Suppose Gallup reports that 30% of a random sample of 1,200 American adults approve of the way the president is handling his job. The 30% is a statistic, and it describes those 1,200 people. The parameter is the proportion of all American adults who approve, and the 30% is an estimate of it.
 
-### Sample Statistics and Population Parameters
+Now suppose we want to know whether voters punish the incumbent party when the economy weakens. Using data from all fifty states in the 2024 presidential election, we compute the difference in the incumbent party's mean vote share between states where unemployment rose and states where it fell. This is our statistic. But we want to learn about the relationship between unemployment and voting more generally, not just in 2024. Our parameter is the average difference in mean vote share we would observe across many hypothetical repetitions of the election under the same economic conditions. This parameter is a feature of the [data-generating process]{.important-text} --- the conditions and influences that together produce voting outcomes. The difference in means we computed from the 2024 election is our estimate of that parameter.
 
-Suppose Gallup reports that 30% of a sample of 1,200 American adults approve of the way the president is handling the job. That figure --- 30% --- was computed from the sample. But what you really want to know is not what those 1,200 people think. It is what *all* American adults think. The 30% is your best single guess for the true approval rate in the population --- what statisticians call a [point estimate]{.important-text}. But it is only an estimate. A different random sample of 1,200 adults drawn on the same day would almost certainly produce a somewhat different percentage.
+These quantities have standard notation that you will encounter throughout the course and in published research. We generally use Roman letters for statistics and Greek letters for parameters.
 
-The same situation arises throughout political science. Suppose a researcher surveys 40 countries and finds that the average democracy score in her sample is 58 points. Democracy scores are numerical measures of how democratic a country's institutions are, typically ranging from 0 (fully authoritarian) to 100 (fully democratic). The mean of 58 describes those 40 countries accurately. But her real question is about the average level of democracy across *all* countries in the world. The 58 is a point estimate of that unknown quantity.
-
-These two roles --- the quantity computed from your data, and the true quantity in the population you are trying to learn about --- have names.
-
-A [sample statistic]{.important-text} is a quantity computed from your data --- a sample mean, a sample proportion, a sample correlation. It is a point estimate of the corresponding population quantity, and different random samples from the same population will produce different values of it. A [population parameter]{.important-text} is the true value of that same quantity in the full population: the mean democracy score of all countries, say, or the proportion of all American adults who approve of the president. Population parameters are almost always unknown, and that is precisely why we need inference.
-
-
-These two concepts also have standard notation that you will encounter throughout the course and in published research. Sample statistics are written with Roman letters; population parameters use Greek letters.
-
-| Quantity | Sample Statistic | Population Parameter |
-|:---------|:----------------:|:--------------------:|
+| Quantity | Statistic | Parameter |
+|:---------|:---------:|:---------:|
 | Mean | $\bar{X}$ | $\mu$ |
 | Proportion | $p$ | $\pi$ |
 | Standard deviation | $s$ | $\sigma$ |
 | Correlation | $r$ | $\rho$ |
 
-
 **Apply 1: Statistic or parameter?**
 
 ```{r q-stat-param, echo=FALSE}
 question(
-  "A researcher randomly selects 45 countries and measures the percentage of seats in the national legislature held by women. The mean in her sample is 28%. A colleague says: 'That 28% is probably close to the true global figure, so it is essentially a population parameter.' What is wrong with this reasoning?",
-  correct = "Right. What makes it a statistic is where the number came from, not how accurate it is.",
+  "A researcher wants to know the average percentage of national legislative seats held by women across all countries. She randomly selects 45 countries, computes the percentage for each country, and finds a mean of 28%. Which statement correctly identifies the statistic and the parameter?",
+  correct = "Right. The 28% is what she computed; the mean across all countries is what she wants to know.",
   answer(
-    "Nothing is wrong. If the sample is representative, the sample statistic and the population parameter are the same thing.",
-    message = "Representativeness affects how good an estimate is, not what kind of quantity it is. A statistic computed from a well-drawn sample is a better estimate, but it is still a statistic."
-  ),
-  answer(
-    "The colleague is right that 28% is close to the truth, but wrong to call it a parameter. It is a statistic because 45 countries is too small a sample to compute a parameter.",
-    message = "Sample size does not decide whether a quantity is a statistic or a parameter. A quantity computed from a sample is a sample statistic, however many cases it uses."
-  ),
-  answer(
-    "The 28% is a sample statistic because it was computed from 45 countries. Whether it is close to the truth has no bearing on which of the two it is.",
+    "The statistic is 28%, and the parameter is the mean percentage across all countries.",
     correct = TRUE,
-    message = "The 28% describes the 45 countries in the sample; the parameter is the true mean across all countries, which is unknown. A statistic can be close to the parameter and still be a statistic."
+    message = "The statistic is what the researcher computed from her data. The parameter is the quantity she wants to learn about. The 28% is her point estimate of that parameter."
   ),
   answer(
-    "The 28% is a population parameter because it describes a real, measurable feature of the world --- the actual percentage of women in legislatures.",
-    message = "Being real and measurable does not make a quantity a parameter. The 28% was computed from 45 countries, not from all countries."
+    "Both the statistic and the parameter are 28%, provided the sample is representative.",
+    message = "A representative sample can make the 28% a good estimate, but the parameter is still the mean across all countries, which she did not compute."
+  ),
+  answer(
+    "The statistic is 28%, but there is no parameter because the researcher did not observe every country.",
+    message = "The parameter is the mean across all countries whether or not she observes them. Because she did not observe every country, she has to estimate it."
+  ),
+  answer(
+    "The statistic is the mean percentage across all countries, and the parameter is 28%.",
+    message = "This reverses the two. The 28% was computed from her 45 countries, so it is the statistic; the mean across all countries is the parameter she wants to learn."
   ),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "A statistic and a parameter are defined by where they come from, not by how accurate or representative the statistic is. Which of these was computed from the 45 countries in the sample?"
+  try_again = "Ask which number the researcher computed from her data and which quantity she wants to learn about."
 )
 ```
 
-### A Critical Requirement: Random Sampling
+### Why an Estimate Might Differ from the Parameter
 
-Having a sample is not enough on its own. For a sample statistic to be a trustworthy estimate of the population parameter, the process that produced the sample must not systematically favor some parts of the population over others. A sample that reflects the population's composition is called [representative]{.important-text}, but no single random sample is guaranteed to be one: by chance, some samples will include more or fewer of particular kinds of case than the population contains. What random sampling guarantees is that those departures are not systematic, so they average out across repeated samples.
+There are two sources of uncertainty in the estimates we obtain from our data. The first is that the cases we observe could have been different. Gallup interviewed 1,200 American adults, but it could have interviewed a different 1,200, who might have given a different approval rate.
 
-The most reliable way to achieve this is [random sampling]{.important-text}: drawing cases from the population in a way that gives every member a known, and often equal, chance of being selected. Think of the bowl of red and white balls you will use in the next section. Imagine the balls have not been mixed --- all the red balls have settled to the bottom. If you reach in and scoop, your handful will be almost entirely white, badly underestimating the true proportion of red balls in the bowl. Now imagine thoroughly stirring the bowl before you scoop. With the balls well mixed, any handful you draw will tend to reflect the overall composition of the bowl. That is what random sampling does: it gives every part of the population a chance to appear in the sample, so that across repeated samples the sampling process does not systematically over- or underrepresent one part of the population.
+A [population]{.important-text} is the full set of cases a study considers: all American adults, all fifty states, all members of Congress. A [sample]{.important-text} is a subset of a population. The 1,200 adults Gallup interviewed are a sample of all American adults; the fifty states in the election study constitute the entire population. When we draw a random sample, the estimate depends on which cases happen to be included. This is [sampling uncertainty]{.important-text}.
 
-When the process does favor some cases, the result is [sampling bias]{.important-text}: the sampling process systematically over- or underrepresents certain members of the population. A survey that only reaches people with landline phones will systematically underrepresent younger adults. A data set of countries assembled by selecting the ones a researcher knows best will systematically overrepresent wealthy democracies. Bias does not average out across samples --- it moves estimates in the same direction every time.
+<img src="images/PopulationSample.png"
+     alt="Diagram showing a large cloud labeled Population containing many figures, with an arrow pointing down to a smaller cloud labeled Sample containing fewer figures. Population is defined as the universe of cases we want to describe, for example all voters in the 2016 presidential election. Sample is defined as the number of cases drawn from the population for study, for example a sample survey of 1,000 voters."
+     style="max-width: 85%; height: auto; margin: 1.4rem auto; display: block;">
 
-::: {.caution}
-**Inference requires a defensible source of randomness or uncertainty.** In the simplest survey setting, that comes from random sampling. The tools developed in this tutorial --- sampling distributions, standard errors, and later p-values and confidence intervals --- rest on that foundation. Applying sampling-based inference to a convenience sample or a biased sample produces numbers that look precise but may be badly misleading.
-:::
+A second source of uncertainty arises because the outcomes we observe could have been different. The vote in each state in 2024 reflected economic conditions but also many unpredictable influences: a local scandal, a candidate's last-minute visit, a news story the week before the election. Researchers treat these unpredictable influences as chance, as part of the data-generating process. If the election could be held again, variation in these influences could produce different voting outcomes and, consequently, a different estimate. This is [process uncertainty]{.important-text}, and observing every case does not remove it.
 
-### Statistical Inference
+The sources of uncertainty depend on two things: what we want to learn about and whether we observe the entire population or a random sample of it. The following table shows how these two considerations determine whether we face sampling uncertainty, process uncertainty, both, or neither.
 
-With those foundations in place, statistical inference can be defined precisely. [Statistical inference]{.important-text} is the process of using what you observe to draw conclusions about something you cannot observe directly, while honestly accounting for the uncertainty involved. In this tutorial that means using a sample statistic to draw conclusions about a population parameter, and the uncertainty comes from sampling. Tutorial 11 introduces the two tools inference uses, hypothesis tests and confidence intervals. Both rest on how sample statistics behave across repeated random samples, and that is what this tutorial develops.
+| What do we want to learn about? | Observe the entire population | Observe a random sample |
+|:--|:--:|:--:|
+| A characteristic of the population | Neither | Sampling uncertainty |
+| The process that generated the outcomes | Process uncertainty | Sampling and process uncertainty |
 
-## The Virtual Experiment
+Table: Sources of Uncertainty by Research Objective and Data Coverage
 
-The best way to build intuition for statistical inference is to watch it happen. In this section you will conduct a virtual sampling experiment using a bowl of 2,400 red and white balls. The bowl plays the role of the population --- think of the balls as voters, each of whom either approves (red) or disapproves (white) of the president. A sample of balls drawn from the bowl is like a Gallup survey: a random subset of the population used to estimate the true approval rate.
+When we want to learn about a characteristic of the population and observe the entire population, the statistic directly answers our research question. In every other case, the estimate we obtained is one of many we could have obtained, from a different sample, from outcomes that came out differently, or both.
+
+To know what our estimate tells us about the parameter, we need to understand how estimates vary across repetitions of the research and whether they center on the parameter. We have only one estimate from our data. To investigate how estimates behave, we will conduct an experiment in which we can repeatedly draw samples from a population whose true characteristics are known.
+
+## Understanding How Estimates Vary
+
+Our experiment uses a much simpler population than the one Gallup studies: a bowl of 2,400 red and white balls. Think of the balls as American adults, each of whom either approves (red) or disapproves (white) of the president. A sample of balls drawn from the bowl is like a Gallup survey: a random subset of the population used to estimate the true approval rate.
 
 This experiment uses the [moderndive]{.package-name} package. The package was designed specifically to teach statistical inference through virtual sampling, and it provides both the **bowl** data set and the `rep_sample_n()` function you will use to draw random samples from it.
 
@@ -226,13 +228,15 @@ The **bowl** data frame has one row per ball. The variable **ball_ID** is an ide
 bowl
 ```
 
-The output shows the first several rows and reports the total number of rows at the bottom. With 2,400 balls in the bowl, we actually could compute the true population parameter directly by counting all the red balls. Unlike most real research situations, you can check your estimates against the truth --- but that comes later. For now, we will do what researchers always have to do: draw a sample and estimate.
+The output shows the first several rows and reports the total number of rows at the bottom. With 2,400 balls in the bowl, we could compute the true proportion of red balls directly by counting them. Unlike most real research situations, you can check your estimates against the truth --- but that comes later. For now, we will do what a survey researcher has to do: draw a sample and estimate.
+
+### Why the Draws Must Be Random
+
+An estimate from a sample is most trustworthy when the sample is chosen in a way that does not systematically favor some members of the population over others. [Random sampling]{.important-text} selects cases by chance. This experiment uses its simplest form, [simple random sampling]{.important-text}, in which every possible sample of a given size has the same chance of being selected. Every member of the population then also has the same chance of being selected, but equal chances for individual members are not enough on their own: every possible combination of members of that size must be equally likely. Think of scooping balls from the bowl. If the red balls have settled to the bottom and you scoop only from the top, your handful will tend to underestimate the proportion of red balls; if you stir the bowl first, a handful will tend to reflect the bowl as a whole. No single simple random sample is guaranteed to be [representative]{.important-text}, matching the population's composition, but its departures from that composition come from chance rather than from how the cases were selected. When the way cases are selected tends to push estimates away from the true value, the result is [sampling bias]{.important-text}. A survey that reaches only people with landline phones, for example, will tend to underrepresent younger adults, and collecting more responses the same way does not fix that.
 
 ### Drawing One Sample
 
-In real research you rarely observe every member of the population --- and even when your data cover every case in a defined population, you may be reasoning about an underlying process that could have generated different outcomes. A random sample is how you learn about a population you cannot observe in full. We mimic this by drawing a sample of balls from the bowl using `rep_sample_n()`.
-
-`rep_sample_n()` takes two key arguments: `size` sets the number of balls to draw in each sample, and `reps` sets how many separate samples to draw. Each call draws a fresh random sample --- as if the bowl were stirred thoroughly before every scoop, ensuring every ball has a known, equal chance of being selected. We start with one sample of 100 balls: `size = 100, reps = 1`.
+`rep_sample_n()` draws random samples from the bowl. It takes two key arguments: `size` sets the number of balls to draw in each sample, and `reps` sets how many separate samples to draw. Each call draws a fresh random sample --- as if the bowl were stirred thoroughly before every scoop, so that every possible set of balls of that size has the same chance of being drawn. We start with one sample of 100 balls: `size = 100, reps = 1`.
 
 **Run and observe 3: Draw one random sample of 100 balls**
 
@@ -247,7 +251,7 @@ The output has 100 rows, one per ball in the sample. The **replicate** column ta
 
 ### The Sample Distribution
 
-Before computing the proportion of red balls, let's look at the distribution of **color** in your sample. You have been plotting distributions like this all semester --- this is a sample distribution, the distribution of a variable in one data set. The code uses `geom_bar()` with `after_stat(prop)` to display proportions rather than counts on the y-axis, and `group = 1` tells ggplot2 to compute proportions across all bars rather than within each one.
+Before computing the proportion of red balls, let's look at the distribution of **color** in your sample. Here, because our data are a random sample of 100 balls, we are plotting a [sample distribution]{.important-text}: the distribution of a variable among the cases in a sample. The code uses `geom_bar()` with `after_stat(prop)` to display proportions rather than counts on the y-axis, and `group = 1` tells ggplot2 to compute proportions across all bars rather than within each one.
 
 **Run and observe 4: Plot the sample distribution**
 
@@ -262,13 +266,13 @@ ggplot(data = virtual_shovel, mapping = aes(x = color)) +
   theme_minimal()
 ```
 
-This bar chart shows the proportion of red and white balls in your one sample. It describes what this particular sample looks like --- nothing more. A different random draw of 100 balls would produce a slightly different chart.
+This bar plot shows the proportion of red and white balls in your one sample. It describes this particular sample. A different random draw of 100 balls could produce a different bar plot.
 
 ### Calculating the Sample Proportion
 
-The bar chart gives you a visual summary, but you need a number: the proportion of red balls in the sample. This is your sample statistic --- your point estimate of the true proportion of red balls in the bowl, just as Gallup's 30% approval figure is their point estimate of the true approval rate among all American adults.
+The bar plot gives you a visual summary, but you need a number: the proportion of red balls in the sample, $p$. This is your statistic, and used to learn about the bowl it is your point estimate of the population proportion, $\pi$.
 
-You have used `summarise()` and `mutate()` in previous tutorials to compute summary statistics and add new variables. The same tools apply here. `summarise()` with `sum(color == "red")` counts the red balls --- the expression `color == "red"` evaluates to TRUE for each red ball and FALSE for each white ball, and `sum()` counts the TRUE values. Then `mutate()` divides that count by 100 to get the proportion.
+We can use `summarise()` and `mutate()` to calculate the sample proportion. `summarise()` with `sum(color == "red")` counts the red balls --- the expression `color == "red"` evaluates to TRUE for each red ball and FALSE for each white ball, and `sum()` counts the TRUE values. Then `mutate()` divides that count by 100 to get the proportion.
 
 **Run and observe 5: Calculate the proportion of red balls**
 
@@ -278,17 +282,15 @@ virtual_shovel %>%
   mutate(p = num_red / 100)   # 100 is the sample size
 ```
 
-The result gives you **num_red**, the count of red balls, and **p**, the proportion. This single number is your best guess for the true proportion of red balls in the entire bowl of 2,400. Just as a Gallup survey of 1,200 adults produces one estimate of the approval rate among all American adults, this one scoop of 100 balls produces one estimate of the true proportion of red balls in the bowl.
+The result gives you **num_red**, the count of red balls, and **p**, the sample proportion. The sample proportion is your point estimate of the population proportion, $\pi$, the true proportion of red balls in the bowl.
 
 ### Drawing 1,000 Samples
 
 You now have a point estimate: the proportion of red balls in your sample. But how good an estimate is it? Could a different random sample of 100 balls have given you a very different answer?
 
-In real research you cannot answer this question directly. You draw one sample, compute one estimate, and that is all you have. You cannot re-run the survey a thousand times to see how much your estimates would vary. The gap between your sample statistic and the true population parameter is real, but you have no direct way to measure it.
+In a real survey you draw one sample, compute one estimate, and cannot rerun the survey to see how much that estimate could have varied. Because the bowl is a simulated population, we can draw as many samples as we like. We are not doing this because we need 1,000 estimates; we are doing it to see how much the estimate from a single random sample of 100 balls can vary.
 
-This is where the virtual experiment gives us something real research cannot. Because the bowl is a simulated population, we can draw as many samples as we like and watch what happens. We are not doing this because we need 1,000 estimates --- we only ever use one in practice. We are doing it to understand how much a single random sample of 100 balls can vary, which tells us how much uncertainty surrounds the one estimate we would have in a real study.
-
-Each sample is a fresh random draw --- as if the bowl were stirred before every scoop. Because each draw selects a different subset of 100 balls from the 2,400 in the bowl, the proportions computed from them will differ. This is [sampling variation]{.important-text}: not a flaw in the process, but a consequence of working with a random subset rather than the full population. For any one sample, the difference between its estimate and the true population proportion is [sampling error]{.important-text}. Sampling error comes from sampling itself and varies randomly from sample to sample, but its typical size can be measured, as the rest of this tutorial shows.
+Each sample is a fresh random draw --- as if the bowl were stirred before every scoop. Because each draw can select a different subset of 100 balls from the 2,400 in the bowl, the proportions computed from them will usually differ. This is [sampling variation]{.important-text}: not a flaw in the process, but a consequence of working with a random subset rather than the full population. For any one sample, the difference between its estimate and the true population proportion is [sampling error]{.important-text}: it is how sampling uncertainty shows up in a particular estimate. Sampling error comes from sampling itself and varies randomly from sample to sample, but its typical size can be measured, as the rest of this tutorial shows.
 
 The code works in two steps. First, `rep_sample_n()` with `reps = 1000` draws all 1,000 samples at once, producing a data frame with 100,000 rows (1,000 samples x 100 balls each). The **replicate** variable now ranges from 1 to 1,000, identifying which sample each ball belongs to. Second, `group_by(replicate)` treats each sample separately, `summarise()` counts the red balls within each, and `mutate()` computes **p** for each sample. The result has one row per sample.
 
@@ -329,7 +331,7 @@ ggplot(data = virtual_prop_red100,
   scale_x_continuous(limits = c(0.1, 0.6))
 ```
 
-The histogram shows the **sampling distribution** of the sample proportion --- the distribution of **p** across 1,000 repeated random samples from the same population. The proportions vary, but they cluster around a central value marked by the reference line. Values far from that center are rare, and the shape is approximately bell-shaped and symmetric. A sample whose estimate lands near the line gave a value close to what most other samples gave; a sample whose estimate falls in one of the tails is an unusual draw.
+The histogram approximates the [sampling distribution]{.important-text} of the sample proportion: the distribution of **p** across all the random samples of 100 that could be drawn from the bowl. The proportions vary, but they cluster around a central value marked by the reference line. Values far from that center are rare, and the shape is approximately bell-shaped and symmetric. A sample whose estimate lands near the line gave a value close to what most other samples gave; a sample whose estimate falls in one of the tails is an unusual draw.
 
 **Practice 8: Reading the sampling distribution**
 
@@ -339,11 +341,11 @@ question(
   correct = "Right. The spread describes where sample proportions land, not where the truth lies.",
   answer(
     "The interpretation is correct. The sampling distribution shows all values the true proportion could plausibly take.",
-    message = "The sampling distribution shows how sample proportions vary around the truth, not the values the truth could take. The true proportion is a single fixed number."
+    message = "The sampling distribution shows how sample proportions vary from one sample to the next, not the values the truth could take. The true proportion is a single fixed number."
   ),
   answer(
     "The interpretation is wrong because 1,000 samples is not enough to draw any conclusions from the histogram.",
-    message = "1,000 samples is plenty to show the shape and center. The error is conceptual: the student treats the spread of the estimates as a range for the parameter."
+    message = "The number of samples is not the issue. The error is conceptual: the student treats the spread of the estimates as a range for the parameter."
   ),
   answer(
     "The range is too narrow. The true proportion could be anywhere from 0 to 1.",
@@ -352,7 +354,7 @@ question(
   answer(
     "The range 0.30 to 0.45 describes where most sample proportions fall, not where the true proportion might be.",
     correct = TRUE,
-    message = "The spread shows how much individual estimates vary around the true value, which is a single fixed number. The width of the distribution says how precise an estimate is."
+    message = "The parameter is a single, fixed value. The sampling distribution shows how estimates vary across repeated samples. Its spread tells us about the precision of the estimation procedure."
   ),
   allow_retry = TRUE,
   random_answer_order = TRUE,
@@ -360,141 +362,14 @@ question(
 )
 ```
 
-## What the Sampling Distribution Tells Us
 
-The sampling distribution you just built shows how a sample statistic behaves across many repeated random samples. Two of its properties are the foundation of statistical inference: where it is centered, and how widely it spreads. The bowl lets you check both against the truth.
+### Three Distributions
 
-### The Reveal
+In the bowl experiment, we plotted the proportion of red and white balls in one sample of 100 balls. We also plotted the proportions of red balls obtained from 1,000 random samples. A third possibility would be to plot the proportion of red and white balls in the entire bowl. These are three distinct distributions: the sample distribution, the sampling distribution, and the population distribution.
 
-So far we have been treating the true proportion of red balls in the bowl as unknown --- just as a researcher treats a population parameter as unknown. But the bowl is a simulated population, which means we actually can compute the truth directly. The code below counts every red and white ball across all 2,400 rows and computes the true population proportion $\pi$.
+The bowl experiment used a simple two-category population --- red and white balls --- which kept the mechanics clear. To see what all three distributions look like for an interval variable, consider a simulated population of 10,000 people who have each taken a 100-point test of political knowledge. The scores were generated to be roughly bell-shaped, with a mean of about 60 and a standard deviation of about 12. We draw one random sample of 100 from this population and also approximate the sampling distribution of the sample mean with 1,000 repeated samples.
 
-**Run and observe 9: Compute the true population proportion**
-
-```{r ex-reveal, exercise=TRUE, exercise.cap="Run and observe 9"}
-bowl %>%
-  summarise(
-    sum_red   = sum(color == "red"),
-    sum_white = sum(color != "red")
-  ) %>%
-  mutate(pi = sum_red / (sum_red + sum_white))
-```
-
-The output shows both **sum_red** and **sum_white** so you can see the full composition of the bowl before computing the proportion. In real research the population parameter is unknown; here you can compute it because the population was constructed for this exercise. Take note of the value: you will use it immediately.
-
-**Practice 10: The truth and your estimate**
-
-```{r q-reveal, echo=FALSE}
-question(
-  "The true proportion of red balls in the bowl is 0.375. Look back at the sampling distribution histogram you produced. The vertical reference line marks the mean of the 1,000 sample proportions. Which of the following best describes the relationship between the mean of the sampling distribution and the true population proportion?",
-  correct = "Right. The sampling distribution centers on the true population proportion.",
-  answer(
-    "The mean of the sampling distribution is close to 0.375 by coincidence. With a different set of 1,000 samples it would likely be quite different.",
-    message = "This is not a coincidence but a property of random sampling. With more repeated samples, the mean of the sampling distribution would tend to get even closer to 0.375."
-  ),
-  answer(
-    "The mean of the sampling distribution equals 0.375 exactly because we used `set.seed()`, which controls the random draws.",
-    message = "`set.seed()` makes the draws reproducible but does not decide their values. With a different seed the mean would still be close to 0.375."
-  ),
-  answer(
-    "The mean of the sampling distribution is very close to 0.375, the true population proportion --- and that is no coincidence.",
-    correct = TRUE,
-    message = "Under random sampling, sample proportions are centered on the population proportion across repeated samples. No single sample is guaranteed to land on 0.375, but the process does not push estimates systematically above or below it."
-  ),
-  answer(
-    "The relationship is unclear because you cannot compare a distribution to a single value.",
-    message = "The mean of the 1,000 sample proportions is a single number, so it can be compared with 0.375 directly. That comparison is what shows where the sampling distribution is centered."
-  ),
-  allow_retry = TRUE,
-  random_answer_order = TRUE,
-  try_again = "The reference line marks the mean of the 1,000 sample proportions. The true proportion is 0.375. What does it mean that these two numbers are so close to each other?"
-)
-```
-
-### The Effect of Sample Size
-
-The sampling distribution is centered on the truth --- that is reassuring. But how tightly do individual estimates cluster around it? A single sample of 100 balls gave you one proportion. Could it have been very different? To answer this, we compare sampling distributions from three different sample sizes: 25, 100, and 500. Each uses 1,000 repeated random samples from the same bowl, so the only thing changing is how many balls are in each scoop.
-
-The code below produces three histograms side by side. The `scale_x_continuous()` and `scale_y_continuous()` calls fix the axes to the same range across all three plots so the comparison is fair --- you are seeing the same scale in all three panels.
-
-**Run and observe 11: Compare sampling distributions across sample sizes**
-
-```{r ex-sample-size, exercise=TRUE, warning=FALSE, exercise.cap="Run and observe 11", fig.alt="Three histograms side by side of the proportion red across 1,000 samples, at sample sizes of 25, 100 and 500. All three are centered near 0.375, but the spread narrows sharply as the sample size grows: the n = 25 panel runs from roughly 0.1 to 0.65 and peaks near 150, the n = 100 panel runs from roughly 0.25 to 0.5 and peaks near 170, and the n = 500 panel is a narrow spike from roughly 0.32 to 0.45 peaking near 380."}
-dist_25 <- ggplot(data = virtual_prop_red25, mapping = aes(x = p)) +
-  geom_histogram(binwidth = 0.02, boundary = 0.4,
-                 color = "white") +
-  labs(title = "n = 25",
-       x = "Proportion Red", y = "Frequency") +
-  scale_x_continuous(limits = c(0, 0.7)) +
-  scale_y_continuous(limits = c(0, 400))
-
-dist_100 <- ggplot(data = virtual_prop_red100, mapping = aes(x = p)) +
-  geom_histogram(binwidth = 0.02, boundary = 0.4,
-                 color = "white") +
-  labs(title = "n = 100",
-       x = "Proportion Red", y = "Frequency") +
-  scale_x_continuous(limits = c(0, 0.7)) +
-  scale_y_continuous(limits = c(0, 400))
-
-dist_500 <- ggplot(data = virtual_prop_red500, mapping = aes(x = p)) +
-  geom_histogram(binwidth = 0.02, boundary = 0.4,
-                 color = "white") +
-  labs(title = "n = 500",
-       x = "Proportion Red", y = "Frequency") +
-  scale_x_continuous(limits = c(0, 0.7)) +
-  scale_y_continuous(limits = c(0, 400))
-
-grid.arrange(dist_25, dist_100, dist_500, nrow = 1)
-```
-
-Before reading on, pause for a moment with the three histograms. The important lesson is visible before it is put into words: the centers are similar, but the spreads are not.
-
-
-**What they have in common.** All three distributions are centered near 0.375 --- the true population proportion you just computed. Whether each sample contained 25 balls or 500, sample proportions across many draws are centered on the truth. A statistic whose sampling distribution is centered on the population parameter is an [unbiased estimator]{.important-text} of it. For sample means and proportions, random sampling does not guarantee that any single estimate is correct, but it does guarantee that the process does not systematically push estimates above or below the truth.
-
-**What is different.** Now look at the spread. With samples of only 25 balls, the proportions scatter widely --- individual samples gave everything from `r round(min(virtual_prop_red25$p), 2)` to `r round(max(virtual_prop_red25$p), 2)`. A researcher who happened to draw one of those extreme samples would be far from the truth with no way of knowing it. With samples of 500, the proportions cluster closely around the center, and almost every sample gives a value close to 0.375.
-
-This difference in spread is the difference in [precision]{.important-text} --- how tightly individual estimates cluster around the population parameter. Precision is not the same as unbiasedness. All three processes are unbiased, but only the larger samples are precise, meaning that any single draw is likely to be close to the truth rather than somewhere in a wide range around it. Because a real study has only one sample, the spread of its sampling distribution decides how far that one estimate is likely to be from the population parameter, and the rest of this tutorial shows how to measure that spread.
-
-**Apply 12: What does sampling variation mean for your estimate?**
-
-```{r q-sampling-variation, echo=FALSE}
-question(
-  "You computed p from one sample of 100 balls. A classmate says: 'Since each sample is drawn randomly, your p is just as likely to be above the true population proportion as below it, so on average random samples get it right --- there is nothing to worry about.' What is the flaw in this reasoning?",
-  correct = "Right. In real research you only ever have the one sample you drew.",
-  answer(
-    "The classmate is correct. If random samples get it right on average, there is no inferential problem to solve.",
-    message = "Being centered on the truth does not say how tightly estimates cluster around it. A single estimate can be far from the truth even when the process is unbiased."
-  ),
-  answer(
-    "The flaw is that random samples are actually biased toward overestimating the population proportion.",
-    message = "Random samples are not systematically biased in either direction. The flaw is the step from average performance across many samples to the performance of one sample."
-  ),
-  answer(
-    "The classmate is wrong because random samples are not equally likely to be above or below the truth.",
-    message = "The classmate is right that random samples are centered on the population proportion. The flaw is concluding that this says anything about how close one sample is."
-  ),
-  answer(
-    "Being right on average across many samples is not the same as being right in the one sample you actually drew.",
-    correct = TRUE,
-    message = "The classmate is describing unbiasedness, which is real. But a real study has only one sample, and how far it is likely to be from the truth depends on the spread of the sampling distribution."
-  ),
-  allow_retry = TRUE,
-  random_answer_order = TRUE,
-  try_again = "The classmate is right that random samples are centered on the truth on average. The question is what that guarantees about any single sample."
-)
-```
-
-## Three Distributions
-
-::: {.tip}
-**Good place to take a break.** You have now covered samples, sampling variation, and sampling distributions, and seen how the sampling distribution is centered on the truth and how sample size affects precision. The next sections separate three kinds of distribution, then turn to the Central Limit Theorem and the standard error.
-:::
-
-To use inferential tools correctly, you need to be precise about which kind of distribution is in front of you. There are three kinds --- the population distribution, the sample distribution, and the sampling distribution --- and they are easy to confuse. Confusing them leads to real mistakes, such as misreading a histogram or misinterpreting a standard error. Keeping them distinct now will help every time you read inferential output for the rest of the course.
-
-The bowl experiment used a simple two-category population --- red and white balls --- which kept the mechanics clear. To see what all three distributions look like for an interval variable, consider a population of 10,000 people who have each taken a 100-point test of political knowledge, on which the mean score is 60 and the standard deviation is 12. We draw one random sample of 100 from this population and also construct the sampling distribution of the sample mean across 1,000 repeated samples.
-
-```{r three-dist-plot, echo=FALSE, warning=FALSE, message=FALSE, fig.height=9, fig.cap="Three stacked histograms comparing the population distribution, one sample distribution, and the sampling distribution of the mean. The population and sample distributions show individual political knowledge scores and look similarly spread out. The sampling distribution of the mean is much narrower and centered on the same value, marked with a vertical reference line.", fig.alt="Three histograms stacked vertically. Panel 1, Population Distribution, shows the spread of political knowledge scores across all 10,000 people, roughly bell-shaped and centered near 60. Panel 2, Sample Distribution, shows one random sample of 100 individuals with a similar spread and shape to the population. Panel 3, Sampling Distribution of the Mean, shows the mean score from each of 1,000 random samples of size 100; this distribution is much narrower than the other two and is centered at the same value, marked with a vertical reference line at the population mean."}
+```{r three-dist-plot, echo=FALSE, warning=FALSE, message=FALSE, fig.height=9, fig.cap="Population, sample, and sampling distributions for the political knowledge example.", fig.alt="Three histograms stacked vertically. Panel 1, Population Distribution, shows the spread of political knowledge scores across all 10,000 people, roughly bell-shaped and centered near 60. Panel 2, Sample Distribution, shows one random sample of 100 individuals with a similar spread and shape to the population. Panel 3, Sampling Distribution of the Mean, shows the mean score from each of 1,000 random samples of size 100; this distribution is much narrower than the other two and is centered near the population mean of about 60. A vertical reference line marks the mean of the 1,000 sample means, and a label beside it gives that value."}
 set.seed(1230)
 population_norm <- data.frame(value = rnorm(10000, 60, 12))
 sample_norm     <- population_norm %>% sample_n(100)
@@ -541,24 +416,26 @@ p_sdist <- ggplot(sampling_means, aes(x = mean)) +
 grid.arrange(p_pop, p_samp, p_sdist, ncol = 1)
 ```
 
-Look at all three panels together. The top two --- the population distribution and the sample distribution --- show the spread of individual scores. They look similar in shape and spread because one random sample of 100 tends to resemble the population it was drawn from. The bottom panel is fundamentally different. It does not show individual scores at all. It shows the mean score of each sample --- a single summary number --- computed across 1,000 repeated draws. Because averaging reduces variability, the sampling distribution is much narrower than the other two. And notice the reference line: just as with the bowl, the mean of the sampling distribution lands very close to the true population mean, reflecting the same unbiasedness you observed earlier.
+Look at all three panels together. The top two --- the population distribution and the sample distribution --- show the spread of individual scores. They look similar in shape and spread because one random sample of 100 tends to resemble the population it was drawn from. The bottom panel is fundamentally different. It does not show individual scores at all. It shows the mean score of each sample --- a single summary number --- computed across 1,000 repeated draws. Because averaging reduces variability, the sampling distribution is much narrower than the other two, and its center lands very close to the population mean of about 60.
 
 ::: {.important-note}
 **Three distributions**
 
-A [population distribution]{.important-text} is the distribution of a variable across every member of the population. In the example above, it is the distribution of political knowledge scores across all 10,000 people. In real research you cannot observe this directly --- it is the unknown you are trying to learn about.
+[Population distribution]{.important-text}: The distribution of a variable across all cases in a population.
 
-A [sample distribution]{.important-text} is the distribution of a variable in one sample. It is what your data set looks like --- the histogram of a variable in your data. You typically have only one sample, and the sample distribution is what you have been plotting all semester.
+**Sample distribution**: The distribution of a variable across the cases in a sample.
 
-A [sampling distribution]{.important-text} is the distribution of a sample *statistic* --- such as a mean or proportion --- across many repeated samples from the same population. In real research you never observe this directly. It is a theoretical distribution whose properties can be derived mathematically, and it is the foundation of all statistical inference. The sampling distribution is not a distribution of individual observations --- it is a distribution of summary numbers, one per sample.
+**Sampling distribution**: The distribution of a statistic across repetitions of the research.
 :::
 
-**Apply 13: Identify the distribution**
+When you plot the distribution of a variable in your data, you are plotting a population distribution if your data include every case in the population, or a sample distribution if your data include only a sample. A sampling distribution is fundamentally different: it shows the distribution of a statistic rather than the distribution of individual observations.
+
+**Apply 9: Identify the distribution**
 
 ```{r q-three-dists-1, echo=FALSE}
 question(
   "A graduate student downloads the 2022 American National Election Study, which surveyed about 1,600 American adults. She plots a histogram of respondents' feelings toward Congress on a 0-100 scale. Which distribution does her histogram represent, and why?",
-  correct = "Right. One variable across the individuals in one data set is a sample distribution.",
+  correct = "Right. The ANES contains a sample of American adults, so a histogram of one of its variables is a sample distribution.",
   answer(
     "The population distribution, because the ANES is a nationally representative sample that reflects all American adults.",
     message = "A representative sample is still a sample. The population distribution would need data on all American adults."
@@ -568,42 +445,42 @@ question(
     message = "A sampling distribution shows how a statistic, such as the mean score, varies across many samples. One histogram of individual responses from one survey is not one, however many respondents it has."
   ),
   answer(
-    "The sample distribution, because it shows individual values from one data set.",
+    "The sample distribution, because it shows individual values from a sample of American adults.",
     correct = TRUE,
-    message = "A histogram of one variable in one survey describes the 1,600 people in that data set. The population distribution would need all American adults, and a sampling distribution would need many surveys."
+    message = "The histogram shows individual responses from the 1,600 people the ANES sampled. The population distribution would need all American adults, and a sampling distribution would show a statistic from many surveys."
   ),
   answer(
     "It is impossible to tell without knowing how the sample was drawn.",
-    message = "The kind of distribution does not depend on how the sample was drawn. A histogram of individual responses in one data set is a sample distribution."
+    message = "What decides it is which cases the data contain and what the histogram shows. The ANES contains a sample of American adults, and the histogram shows individual responses, so it is a sample distribution."
   ),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "Ask what the x-axis shows. Are these individual responses from one data set, or statistics computed from many data sets?"
+  try_again = "Ask two things: does the histogram show individual responses or a statistic from many surveys, and do the data contain the whole population or a sample of it?"
 )
 ```
 
-**Apply 14: A trickier case**
+**Apply 10: A trickier case**
 
 ```{r q-three-dists-2, echo=FALSE}
 question(
   "A polling organization draws 50 separate random samples of 1,600 American adults from the same population during the same time period. It computes the mean approval rating of Congress in each sample and plots those 50 means as a histogram. What distribution does this histogram represent, and what makes this case different from the previous question?",
-  correct = "Right. It shows a statistic varying across samples, which is what makes it a sampling distribution.",
+  correct = "Right. A histogram of a statistic across repeated samples approximates a sampling distribution.",
   answer(
     "It is the population distribution, because combining 50 samples gives a more complete picture of American adults.",
     message = "The organization plots means, one per sample, not individual scores. Combining samples does not turn a distribution of statistics into a population distribution."
   ),
   answer(
     "It is still a sample distribution, because each of the 50 samples surveyed a sample of American adults.",
-    message = "Each sample has its own sample distribution of responses, but the histogram plots one mean per sample. A histogram of statistics from repeated samples is a sampling distribution."
+    message = "Each sample has its own sample distribution of responses, but the histogram plots one mean per sample. A histogram of statistics from repeated samples approximates a sampling distribution."
   ),
   answer(
     "It cannot be any of the three distributions because 50 samples is not enough to construct a sampling distribution.",
-    message = "No minimum number of samples is required; what matters is that the x-axis shows one statistic per sample. Fifty samples are enough to see the shape, though more would show it more clearly."
+    message = "No minimum number of samples is required for a histogram of estimates to approximate a sampling distribution; what matters is that the x-axis shows one statistic per sample."
   ),
   answer(
-    "It is a sampling distribution, because it shows one number per sample --- the mean approval rating --- across 50 separate samples.",
+    "It approximates a sampling distribution, because it shows one number per sample --- the mean approval rating --- across 50 separate samples.",
     correct = TRUE,
-    message = "The x-axis shows one mean per sample across 50 samples drawn the same way, so this is a sampling distribution. The previous question's histogram showed individual responses from one survey, which is a sample distribution."
+    message = "The x-axis shows one mean per sample across 50 samples drawn the same way, so the histogram approximates the sampling distribution of the mean. The previous question's histogram showed individual responses from one survey, which is a sample distribution."
   ),
   allow_retry = TRUE,
   random_answer_order = TRUE,
@@ -611,109 +488,220 @@ question(
 )
 ```
 
+A sampling distribution does not require random sampling of cases. Recall our study of the relationship between unemployment and voting across all fifty states. If the election could be held repeatedly under the same conditions, we could obtain a different estimate of that relationship each time. The distribution of these estimates is also a sampling distribution. In both examples, the sampling distribution describes how a statistic varies across repetitions of the research.
 
-## From Sampling Distributions to Standard Errors
-
-### The Central Limit Theorem
-
-The sampling distributions you built in the previous sections were all approximately bell-shaped, regardless of whether the underlying population was a two-category bowl or a population of knowledge scores. This is not a coincidence. It is a consequence of the [Central Limit Theorem]{.important-text}, one of the most important results in all of statistics.
-
-::: {.important-note}
-**The Central Limit Theorem (CLT)**
-
-For sufficiently large samples, the sampling distribution of the sample mean is approximately normal, regardless of the shape of the population distribution. A common rule of thumb is that the approximation works well once $n \geq 30$, though more skewed populations may require larger samples.
+::: {.tip}
+**Good place to take a break.** You have now seen how estimates vary across repetitions of the research, and how the sampling distribution differs from the distributions of individual observations. The next section asks whether a procedure for producing estimates is centered on the truth, and how precise it is.
 :::
 
-The same idea applies to sample proportions once the sample is large enough to include enough cases in both outcome categories --- a sample proportion is a special case of a mean, the mean of a 0/1 variable where 1 indicates the outcome of interest. Note that the n = 25 sampling distribution from the bowl already looked roughly bell-shaped, because the bowl's population proportion of 0.375 is not far from 0.5 and so is relatively well-behaved even at small sample sizes. The $n \geq 30$ threshold is a rule of thumb, not a bright line, and the sample size you need depends on how skewed or extreme the underlying population is. The CLT is about the shape of the sampling distribution, not its center: the sampling distribution is centered on the population parameter because the sample mean and proportion are unbiased estimators under random sampling, as you saw with the bowl.
+## What Makes a Good Estimator?
 
-Because the sampling distribution is approximately normal, the known mathematical properties of the [normal distribution]{.important-text} let you make precise probability statements about it --- for example, how likely a sample is to produce an estimate more than a given distance from the population parameter. This holds regardless of the shape of the population distribution.
+The proportion of red balls in a random sample of 100 is an [estimator]{.important-text}: a rule for producing an estimate from data. The estimate is the number the rule produces from one particular sample. A good estimator has two desirable properties: its estimates are centered on the true value, and they cluster tightly together. We can investigate both properties by examining the simulated sampling distribution and comparing it with the true proportion of red balls in the bowl.
 
-The claim that a skewed population produces a normal sampling distribution can sound implausible until you see it. The figure below makes it concrete: the left panel is a population that looks like many real-world variables in political science --- income, campaign donations, hate crime rates --- with most cases low and a long tail of high values. The right panel is the sampling distribution of the mean, built from 1,000 random samples of size 30 drawn from that same skewed population.
+### Unbiasedness
 
-```{r clt-skew-demo, echo=FALSE, warning=FALSE, message=FALSE, fig.height=4, fig.cap="Side by side comparison of a right-skewed population distribution and the sampling distribution of its mean for samples of size 30. The population is heavily skewed with a long right tail, but the sampling distribution of the mean is approximately symmetric and bell-shaped, centered on the population mean.", fig.alt="Two histograms side by side. The left panel, Skewed Population, shows a right-skewed distribution: most values are low, with a long tail of high values extending to the right, and no symmetry. The right panel, Sampling Distribution of the Mean, n equals 30, shows an approximately symmetric, bell-shaped distribution centered near the population mean, with a vertical reference line marking that mean. Despite the skewed shape on the left, the distribution on the right is approximately normal."}
-set.seed(2026)
-skewed_population <- data.frame(value = rexp(10000, rate = 1))
+The first property we want in an estimator is [unbiasedness]{.important-text}. This concerns whether the sampling distribution is centered on the parameter. An estimator whose estimates were systematically too high or too low would mislead us however many samples we drew. Because we constructed the bowl ourselves, we can investigate whether the sample proportion has this property by comparing the center of its sampling distribution with the true population proportion. The code below counts every red and white ball across all 2,400 rows and computes the population proportion $\pi$.
 
-skewed_sampling_means <- data.frame(
-  mean = replicate(1000, mean(sample(skewed_population$value, 30)))
-)
+**Run and observe 11: Compute the true population proportion**
 
-p_skew_pop <- ggplot(skewed_population, aes(x = value)) +
-  geom_histogram(bins = 30, fill = "#0072B2", color = "black") +
-  labs(title = "Skewed Population",
-       subtitle = "10,000 cases, long right tail",
-       x = "Value",
-       y = "Frequency") +
-  theme_minimal()
-
-p_skew_sdist <- ggplot(skewed_sampling_means, aes(x = mean)) +
-  geom_histogram(bins = 30, fill = "#CC79A7", color = "black") +
-  geom_vline(xintercept = mean(skewed_population$value),
-             color = "#D55E00", linewidth = 1) +
-  labs(title = "Sampling Distribution of the Mean",
-       subtitle = "1,000 samples of size n = 30",
-       x = "Sample Mean",
-       y = "Frequency") +
-  theme_minimal()
-
-grid.arrange(p_skew_pop, p_skew_sdist, ncol = 2)
+```{r ex-reveal, exercise=TRUE, exercise.cap="Run and observe 11"}
+bowl %>%
+  summarise(
+    sum_red   = sum(color == "red"),
+    sum_white = sum(color != "red")
+  ) %>%
+  mutate(pi = sum_red / (sum_red + sum_white))
 ```
 
-Notice what happened. The population on the left is nothing like a bell curve --- it is heavily skewed, with most values clustered near zero and a long tail stretching to the right. But the sampling distribution on the right, built entirely from means of samples drawn from that same skewed population, is approximately symmetric and bell-shaped, centered on the true population mean. This is the CLT in action: averaging greatly reduces the influence of the population's shape, and as the sample size grows the sampling distribution becomes increasingly close to normal.
+The output shows both **sum_red** and **sum_white** so you can see the full composition of the bowl before computing the proportion. Take note of the value: you will use it immediately.
 
-**Apply 15: What the CLT requires and provides**
+**Practice 12: The truth and your estimate**
 
-```{r q-clt-1, echo=FALSE}
+```{r q-reveal, echo=FALSE}
 question(
-  "A researcher studies CO2 emissions across countries. The population distribution is highly skewed --- most countries have low emissions, but a handful of wealthy industrialized countries have extremely high values. She draws a random sample of 50 countries and computes the mean. According to the CLT, which of the following is true about the sampling distribution of her sample mean?",
-  correct = "Right. The Central Limit Theorem describes the sampling distribution, not the population.",
+  "The true proportion of red balls in the bowl is 0.375. Look back at the sampling distribution histogram you produced. The vertical reference line marks the mean of the 1,000 sample proportions. Which of the following best describes the relationship between the mean of the sampling distribution and the true population proportion?",
+  correct = "Right. The sampling distribution centers on the true population proportion.",
   answer(
-    "The sampling distribution will also be skewed, because it reflects the shape of the population.",
-    message = "The CLT says otherwise: even when the population is skewed, the sampling distribution of the mean is approximately normal for large enough samples."
+    "The mean of the sampling distribution is close to 0.375 by coincidence. With a different set of 1,000 samples it would likely be quite different.",
+    message = "This is not a coincidence but a property of simple random sampling. With more repeated samples, the mean of the sampling distribution would tend to get even closer to 0.375."
   ),
   answer(
-    "The sampling distribution will be normal only if she transforms the variable to remove the skew first.",
-    message = "The CLT needs no transformation; it applies to the mean of the raw data. The approximation improves as the sample size grows."
+    "The mean of the sampling distribution equals 0.375 exactly because we used `set.seed()`, which controls the random draws.",
+    message = "`set.seed()` makes the draws reproducible but does not decide their values. With a different seed the mean would still be close to 0.375."
   ),
   answer(
-    "The sampling distribution will be approximately normal, centered on the true population mean, even though the population distribution is skewed.",
+    "The mean of the sampling distribution is very close to 0.375, the true population proportion --- and that is no coincidence.",
     correct = TRUE,
-    message = "The CLT concerns the sampling distribution, whose shape approaches normal as the sample grows, whatever the shape of the population. With strong skew and extreme values, the approximation needs larger samples to be reliable."
+    message = "Under simple random sampling, sample proportions are centered on the population proportion across repeated samples. No single sample is guaranteed to land on 0.375, but the process does not push estimates systematically above or below it."
   ),
   answer(
-    "The sampling distribution will be normal only if the population is large enough for the Central Limit Theorem to apply.",
-    message = "The CLT's condition is on the sample: each sample must contain enough cases. The population can be any size and any shape."
+    "The relationship is unclear because you cannot compare a distribution to a single value.",
+    message = "The mean of the 1,000 sample proportions is a single number, so it can be compared with 0.375 directly. That comparison is what shows where the sampling distribution is centered."
   ),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "The CLT makes a claim about what happens to the sampling distribution as sample size grows, regardless of the population's shape. What does it imply about the shape of the sampling distribution?"
+  try_again = "The reference line marks the mean of the 1,000 sample proportions. The true proportion is 0.375. What does it mean that these two numbers are so close to each other?"
 )
 ```
 
-### The Standard Error
+The simulated sampling distribution for samples of 100 is centered very close to 0.375, the population proportion $\pi$ you just computed. An estimator whose sampling distribution is centered on the parameter is an [unbiased estimator]{.important-text} of it. For sample means and proportions, simple random sampling does not guarantee that any single estimate is correct, but it does guarantee that the procedure does not systematically push estimates above or below the parameter. An estimator whose sampling distribution is centered somewhere else is biased. If the balls had been drawn in a way that favored white ones, the sampling distribution would be centered below 0.375, and drawing more samples the same way would not move it; that is what sampling bias does.
 
-The three histograms in \"The Effect of Sample Size\" showed that larger samples produce narrower sampling distributions. The spread of a sampling distribution has a formal name and a formula, which put a number on that pattern.
+### Precision
 
-The [standard error]{.important-text} ($s.e.$) is the standard deviation of a sampling distribution --- it measures how much a sample statistic typically varies from the population parameter across repeated samples. In practice we cannot compute it exactly, because the population quantities it needs are unknown: we do not know $\sigma$, the population standard deviation, or $\pi$, the population proportion, any more than we know the population mean. So we estimate it from the sample.
+Unbiasedness describes where an estimator's estimates are centered, not how close any one of them is likely to be. [Precision]{.important-text} describes how tightly an estimator's estimates cluster around their own mean. A biased estimator can also be highly precise: its estimates cluster tightly, but around the wrong value. An unbiased estimator with low precision produces estimates that are right on average but often far from the parameter; an unbiased estimator with high precision produces estimates that are usually close to it. Because a real study has only one estimate, an unbiased estimator also needs high precision for that one estimate to be likely to fall close to the parameter.
 
-::: {.important-note}
-**Estimating the standard error**
+**Apply 13: What does unbiasedness tell us about one estimate?**
 
-For a sample mean:
+```{r q-sampling-variation, echo=FALSE}
+question(
+  "A researcher draws one random sample of 100 balls and calculates the proportion that are red. She knows that the sample proportion is an unbiased estimator of the population proportion. Can she conclude from unbiasedness alone that her particular estimate is close to the true population proportion?",
+  correct = "Right. Unbiasedness does not guarantee precision.",
+  answer(
+    "No. Unbiasedness tells us where the sampling distribution is centered, but not how widely estimates vary around that center.",
+    correct = TRUE,
+    message = "An unbiased estimator is right on average, but she has one estimate. How far it is likely to fall from the parameter depends on the estimator's precision."
+  ),
+  answer(
+    "Yes. Because the estimator is unbiased, her estimate equals the population proportion.",
+    message = "Unbiasedness says the sampling distribution is centered on the population proportion. Individual estimates still differ from it."
+  ),
+  answer(
+    "No, because the sample proportion is biased whenever estimates differ from one sample to the next.",
+    message = "Estimates differ from sample to sample, but under simple random sampling they are centered on the population proportion. That is what unbiased means."
+  ),
+  answer(
+    "Yes. An unbiased estimator is also precise, so every estimate falls close to the population proportion.",
+    message = "Unbiasedness and precision are separate properties. An unbiased estimator can produce estimates that are widely spread around the population proportion."
+  ),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "Unbiasedness is a statement about the center of the sampling distribution. What does it leave out?"
+)
+```
+
+## The Standard Error
+
+We now know why precision matters: even when an estimator is unbiased, an individual estimate can be far from the parameter. But how precise is our estimator? We have seen that precision is reflected in the spread of the sampling distribution. If we can measure that spread and understand what determines it, we can begin to assess the uncertainty surrounding the estimate we obtain from our data.
+
+The [standard error]{.important-text} $(s.e.)$ is the standard deviation of a sampling distribution --- it measures how much a statistic typically varies across repeated samples, or across repeated sets of outcomes from the data-generating process. In practice we cannot compute it exactly, because the population quantities it needs are unknown: we do not know $\sigma$, the population standard deviation, or $\pi$, the population proportion, any more than we know the population mean. So we estimate it from the sample.
+
+We can estimate the standard error of a mean or a proportion using the following formulas. Both apply to simple random samples from populations that are large relative to the sample.
+
+**For a sample mean:**
 
 $$s.e. = \frac{s}{\sqrt{n}}$$
 
-For a sample proportion:
+**For a sample proportion:**
 
-$$s.e. = \sqrt{\frac{p(1-p)}{n}}$$
+$$s.e. = \frac{\sqrt{p(1-p)}}{\sqrt{n}}$$
 
-where $s$ is the sample standard deviation, $p$ the sample proportion, and $n$ the sample size.
-:::
+Here, $s$ is the sample standard deviation, $p$ is the sample proportion, and $n$ is the sample size.
 
-Both formulas share the same structure. Dividing by $\sqrt{n}$ means larger samples produce smaller standard errors --- and a smaller $s.e.$ means estimates cluster more tightly around the population parameter, while a larger one means any given estimate could be farther from the truth.
+Both formulas tell us that the precision of an estimator depends on two things:
 
+* **Variability in the population (numerator).** The more individual cases differ from one another, the more estimates can vary across samples.
+* **Sample size (denominator).** The more cases we observe, the less estimates tend to vary across samples.
 
-The formula shows two ways to reduce uncertainty. The first is sample size: because $n$ appears under a square root in the denominator, increasing the sample size reduces the standard error --- but with diminishing returns. To cut the standard error in half, you need to quadruple the sample size. This is why polling organizations rarely survey more than about 1,000 respondents: the gains in precision beyond that point are small relative to the cost of additional interviews. The second is population variability: when everyone in the population is similar ($s$ is small), any sample closely reflects the whole and the standard error is small. When the population is heterogeneous ($s$ is large), individual estimates vary more from sample to sample.
+Each numerator measures how much individual cases differ from one another. For a mean, $s$ is the standard deviation of the individual values. For a proportion, think of each case as a 0/1 variable, with 1 for cases that have the outcome and 0 for the rest; $\sqrt{p(1-p)}$ is the standard deviation of that variable. It is largest when the cases are evenly split, at $p = 0.5$, and shrinks as nearly all cases fall in one category. The denominators are the same because a sample proportion is itself a mean: the mean of that 0/1 variable. The formulas use $s$ and $p$ because the theoretical standard error depends on $\sigma$ or $\pi$, which we do not know; that is why what we compute from one sample is an estimate of the standard error.
+
+A smaller standard error means that estimates vary less across repetitions of the research. When the estimator is unbiased, this means that estimates tend to fall closer to the parameter. However, the standard error does not tell us how close any particular estimate is to the parameter.
+
+**Apply 14: More accurate or more precise?**
+
+```{r q-se-meaning, echo=FALSE}
+question(
+  htmltools::HTML(paste0(
+    "<p>Two researchers use simple random samples to estimate the mean rating American adults give Congress on a 0 to 100 feeling thermometer.</p>",
+    "<table class='qpa-table compact'>",
+    "<caption>Estimates of the Mean Rating of Congress</caption>",
+    "<thead><tr>",
+    "<th class='qpa-corner' scope='col'><span class='visually-hidden'>Quantity</span></th>",
+    "<th scope='col'>Researcher A</th>",
+    "<th scope='col'>Researcher B</th>",
+    "</tr></thead><tbody>",
+    "<tr><th scope='row'>Sample size</th><td>50</td><td>800</td></tr>",
+    "<tr><th scope='row'>Estimated mean</th><td>41.3</td><td>41.1</td></tr>",
+    "<tr><th scope='row'>Estimated standard error</th><td>3.8</td><td>0.9</td></tr>",
+    "</tbody></table>",
+    "<p>Suppose the population mean is 41.5. Which researcher obtained the more accurate estimate? Which used the more precise estimator?</p>"
+  )),
+  correct = "Right. A's estimate happened to be closer, but B's estimator is more precise.",
+  answer(
+    "A obtained the more accurate estimate, and B used the more precise estimator.",
+    correct = TRUE,
+    message = "41.3 is 0.2 from 41.5 and 41.1 is 0.4 from it. B's smaller standard error means B's estimates would vary less across repeated samples of 800 than A's would across repeated samples of 50."
+  ),
+  answer(
+    "A obtained the more accurate estimate, so A used the more precise estimator.",
+    message = "How far one estimate landed from 41.5 says nothing about precision. Precision is how much estimates would vary across repeated samples, and B's standard error is smaller."
+  ),
+  answer(
+    "B obtained the more accurate estimate, because B used the more precise estimator.",
+    message = "41.1 is 0.4 from 41.5 and 41.3 is only 0.2 from it. A more precise estimator makes a close estimate more likely, not certain."
+  ),
+  answer(
+    "A obtained the more accurate estimate, but precision cannot be compared from one sample each.",
+    message = "Each estimated standard error measures how much that researcher's estimates would vary across repeated samples of the same size, so the two can be compared: B's is smaller."
+  ),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "Accuracy compares each estimate with 41.5. Precision compares how much each researcher's estimates would vary across repeated samples."
+)
+```
+
+### The Effect of Population Variability
+
+Consider two surveys, each with a simple random sample of 400 people. One asks members of the president's party to rate him on a 0 to 100 feeling thermometer. The other asks the same question of a random sample of all American adults.
+
+Suppose most members of the president's party rate him between 70 and 90, while ratings among American adults range from 0 to 100. Which survey would you expect to produce a more precise estimate of the mean rating? Why?
+
+Among members of the president's party, different random samples of 400 people tend to have similar mean ratings. Among all adults, one sample can include, by chance, more people near one end of the scale than another sample does, so the sample means differ more from sample to sample. With the same sample size, the estimate is more precise in the population whose members are more alike.
+
+The standard error formulas express this through the numerator. For a mean, $s$ is larger when individual ratings are more spread out. For a proportion, $\sqrt{p(1-p)}$ is largest when the population is evenly divided. If about half of all adults approve of the president, $\sqrt{0.5 \times 0.5} = 0.5$; if about 95% of his party's members approve, $\sqrt{0.95 \times 0.05} \approx 0.22$. Nearly every sample of his party's members contains mostly approvers, while samples of all adults can differ more in how many approvers they contain. Population variability is usually not something a researcher chooses: it is a feature of the population and the question being asked. Sample size, the second determinant, is something the researcher controls.
+
+### The Effect of Sample Size
+
+The formulas say that larger samples produce smaller standard errors. The bowl lets you see this directly. A single sample of 100 balls gave you one proportion. To see how sample size changes precision, we approximate the sampling distributions for three different sample sizes: 25, 100, and 500. Each uses 1,000 repeated random samples from the same bowl, so the only thing changing is how many balls are in each scoop.
+
+The code below produces three histograms side by side. The `scale_x_continuous()` and `scale_y_continuous()` calls fix the axes to the same range across all three plots so the comparison is fair --- you are seeing the same scale in all three panels.
+
+**Run and observe 15: Compare sampling distributions across sample sizes**
+
+```{r ex-sample-size, exercise=TRUE, warning=FALSE, exercise.cap="Run and observe 15", fig.alt="Three histograms side by side of the proportion red across 1,000 samples, at sample sizes of 25, 100 and 500. All three are centered near 0.375, but the spread narrows sharply as the sample size grows: the n = 25 panel runs from roughly 0.1 to 0.65 and peaks near 150, the n = 100 panel runs from roughly 0.25 to 0.5 and peaks near 170, and the n = 500 panel is a narrow spike from roughly 0.32 to 0.45 peaking near 380."}
+dist_25 <- ggplot(data = virtual_prop_red25, mapping = aes(x = p)) +
+  geom_histogram(binwidth = 0.02, boundary = 0.4,
+                 color = "white") +
+  labs(title = "n = 25",
+       x = "Proportion Red", y = "Frequency") +
+  scale_x_continuous(limits = c(0, 0.7)) +
+  scale_y_continuous(limits = c(0, 400))
+
+dist_100 <- ggplot(data = virtual_prop_red100, mapping = aes(x = p)) +
+  geom_histogram(binwidth = 0.02, boundary = 0.4,
+                 color = "white") +
+  labs(title = "n = 100",
+       x = "Proportion Red", y = "Frequency") +
+  scale_x_continuous(limits = c(0, 0.7)) +
+  scale_y_continuous(limits = c(0, 400))
+
+dist_500 <- ggplot(data = virtual_prop_red500, mapping = aes(x = p)) +
+  geom_histogram(binwidth = 0.02, boundary = 0.4,
+                 color = "white") +
+  labs(title = "n = 500",
+       x = "Proportion Red", y = "Frequency") +
+  scale_x_continuous(limits = c(0, 0.7)) +
+  scale_y_continuous(limits = c(0, 400))
+
+grid.arrange(dist_25, dist_100, dist_500, nrow = 1)
+```
+
+Before reading on, pause for a moment with the three histograms. The important lesson is visible before it is put into words: the centers are similar, but the spreads are not.
+
+**What they have in common.** All three distributions are centered near 0.375, the population proportion. Whether each sample contained 25 balls or 500, the estimator is unbiased; sample size does not change where the sampling distribution is centered.
+
+**What is different.** Now look at the spread. With samples of only 25 balls, the proportions scatter widely --- individual samples gave everything from `r round(min(virtual_prop_red25$p), 2)` to `r round(max(virtual_prop_red25$p), 2)`. A researcher who happened to draw one of those extreme samples would be far from the truth with no way of knowing it. With samples of 500, the proportions cluster closely around the center, and almost every sample gives a value close to 0.375.
+
+This difference in spread is a difference in precision. All three are unbiased, but the larger samples produce more precise estimates. Because the estimator is unbiased, high precision means that any single draw is likely to be close to the truth rather than somewhere in a wide range around it.
 
 We can now compare the formula's predictions to the virtual experiment by computing the standard deviation of the 1,000 sample proportions for each of the three sample sizes. The `sd(p)` function computes the standard deviation of the proportions across the 1,000 samples --- this is the empirical standard error for each sample size, and it is the number that corresponds to the spread you saw visually in the histograms.
 
@@ -730,7 +718,13 @@ virtual_prop_red500 %>%
   summarise(se_n500 = sd(p))
 ```
 
-The three values are approximately `r round(sd(virtual_prop_red25$p), 3)` (n = 25), `r round(sd(virtual_prop_red100$p), 3)` (n = 100), and `r round(sd(virtual_prop_red500$p), 3)` (n = 500). These numbers quantify exactly what you observed in the histograms. The n = 25 distribution was wide --- `r round(sd(virtual_prop_red25$p), 3)` means a typical sample of 25 balls lands about `r round(sd(virtual_prop_red25$p) * 100, 1)` percentage points away from the truth. The n = 500 distribution was narrow --- `r round(sd(virtual_prop_red500$p), 3)` means a typical sample of 500 lands about `r round(sd(virtual_prop_red500$p) * 100, 1)` percentage points away. Notice also the square-root pattern: going from n = 25 to n = 100 is a fourfold increase and roughly halves the standard error. Going from n = 100 to n = 500 is a fivefold increase, which the formula says should divide the standard error by about 2.2, the square root of 5. The simulated drop is a little larger, because each sample is drawn without replacement from a bowl of only 2,400 balls: a sample that takes up a fifth of the bowl varies less from sample to sample than the formula expects. The gap disappears when the population is far larger than the sample, as it is for a survey of 1,000 adults drawn from millions.
+The three values are approximately `r round(sd(virtual_prop_red25$p), 3)` (n = 25), `r round(sd(virtual_prop_red100$p), 3)` (n = 100), and `r round(sd(virtual_prop_red500$p), 3)` (n = 500). These numbers quantify exactly what you observed in the histograms. The n = 25 distribution was wide --- `r round(sd(virtual_prop_red25$p), 3)` means a typical sample of 25 balls lands about `r round(sd(virtual_prop_red25$p) * 100, 1)` percentage points away from the truth. The n = 500 distribution was narrow --- `r round(sd(virtual_prop_red500$p), 3)` means a typical sample of 500 lands about `r round(sd(virtual_prop_red500$p) * 100, 1)` percentage points away.
+
+Notice also how the standard error falls as the sample grows. Going from n = 25 to n = 100 is a fourfold increase and roughly halves the standard error, as the formula predicts. Going from n = 100 to n = 500 is a fivefold increase, which the formula says should divide the standard error by about 2.2, the square root of 5.
+
+The simulated drop from n = 100 to n = 500 is a little larger than that. Each sample is drawn without replacement from a bowl of only 2,400 balls, and a sample that takes up a fifth of the bowl varies less from sample to sample than the formula expects. The gap disappears when the population is far larger than the sample, as it is for a survey of 1,000 adults drawn from millions; then the precision of an estimate depends on the size of the sample, not on the size of the population.
+
+Because $n$ appears under a square root in the denominator, increasing the sample size reduces the standard error, but with diminishing returns. Quadrupling the sample size doubles $\sqrt{n}$, because $\sqrt{4} = 2$, so it cuts the standard error in half; each further halving takes four times as many cases again. This is why polling organizations rarely survey more than about 1,000 respondents: the gains in precision beyond that point are small relative to the cost of additional interviews.
 
 **Apply 17: Connecting standard error to sample size**
 
@@ -757,38 +751,68 @@ question(
 )
 ```
 
-**Apply 18: When does the standard error matter?**
+## The Central Limit Theorem
 
-```{r q-se-meaning, echo=FALSE}
+If we draw another random sample of 100 balls from the bowl, how likely is our estimate to be within 0.05 of the true proportion, 0.375?
+
+We know where the sampling distribution is centered, and we have measured its spread. But to answer this question, we need one more piece of information: the shape of the sampling distribution.
+
+The sampling distributions you built with the bowl were approximately bell-shaped, as was the sampling distribution of mean political knowledge scores. This is not a coincidence. It is a consequence of the [Central Limit Theorem]{.important-text} (CLT).
+
+::: {.important-note}
+**The Central Limit Theorem**
+
+For sufficiently large simple random samples, the sampling distribution of the sample mean is approximately normal, even when the population distribution is not normal.
+:::
+
+The Central Limit Theorem also applies to sample proportions, because a proportion is the mean of a variable coded 0 and 1. For the normal approximation to work well, we need sufficiently many observations in both categories.
+
+Means and proportions are among the quantities we estimate most frequently in political research. The Central Limit Theorem is particularly valuable because, with sufficiently large random samples, we can use the mathematical properties of the [normal distribution]{.important-text} to quantify the uncertainty surrounding these estimates.
+
+Not all sampling distributions are normal, but the logic of statistical inference remains the same. We use what we know about the sampling distribution of an estimator to learn about the parameter from the data we have.
+
+**Apply 18: What the Central Limit Theorem provides**
+
+```{r q-clt-1, echo=FALSE}
 question(
-  "Two researchers study the same population. Researcher A uses a sample of 50 and finds a mean of 41.3 with a standard error of 3.8. Researcher B uses a sample of 800 and finds a mean of 41.1 with a standard error of 0.9. The true population mean is 41.5. Which statement is correct?",
-  correct = "Right. A's estimate happened to land closer, but B's procedure is the more precise one.",
+  "A researcher draws a simple random sample of 1,000 American adults and computes their mean rating of Congress on a 0 to 100 feeling thermometer. What does the Central Limit Theorem tell her?",
+  correct = "Right. The Central Limit Theorem describes the sampling distribution, not the ratings of individual adults.",
   answer(
-    "A's estimate is closer, but B's smaller standard error means B's estimates cluster more tightly around the truth.",
+    "The means she could obtain from repeated random samples of 1,000 adults are approximately normally distributed.",
     correct = TRUE,
-    message = "41.3 is 0.2 from the truth and 41.1 is 0.4 from it, so A happened to land closer. Across many samples, B's estimates would fall near the truth far more reliably, because B's standard error is much smaller."
+    message = "Knowing that this sampling distribution is approximately normal lets her use the normal distribution to describe how far estimates tend to fall from the population mean."
   ),
   answer(
-    "A's estimate is closer, which shows that A's procedure is the more precise of the two.",
-    message = "A's estimate landed closer this time, but one sample says little about precision. The standard errors show that B's estimates cluster much more tightly around the truth across many samples."
+    "The ratings of the 1,000 adults in her sample are approximately normally distributed.",
+    message = "That is the sample distribution of individual ratings. The Central Limit Theorem says nothing about its shape."
   ),
   answer(
-    "B's estimate is closer, because a smaller standard error puts the estimate nearer the truth.",
-    message = "Compare the numbers: 41.3 is 0.2 from 41.5 and 41.1 is 0.4 from it. A smaller standard error makes a close estimate more likely, but it does not decide which sample lands closer."
+    "The ratings of all American adults are approximately normally distributed, because her sample is large.",
+    message = "That is the population distribution, and its shape does not depend on the size of anyone's sample."
   ),
   answer(
-    "Neither estimate can be called closer, because a standard error describes the procedure, not one sample.",
-    message = "The standard error does describe the procedure, but the true mean is given, so the two estimates can be compared directly: 41.3 is nearer 41.5 than 41.1 is."
+    "Her sample mean must be close to the population mean, because her sample is large.",
+    message = "The Central Limit Theorem describes the shape of the sampling distribution. It does not guarantee that any one estimate is close to the parameter."
   ),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "Answer two things separately: which estimate is nearer 41.5, and what a smaller standard error says about estimates across many samples."
+  try_again = "The Central Limit Theorem is about the distribution of a statistic across repeated samples. Which option describes that distribution?"
 )
 ```
 
+## Quantifying Uncertainty in an Estimate
+
+Recall our Gallup survey, in which 30% of a random sample of 1,200 American adults approved of the way the president was handling his job. How much might presidential approval among all American adults differ from 30%? We can now begin to answer this question using what we have learned about sampling distributions.
+
+We have three pieces of information:
+
+* **Center:** Unbiasedness tells us whether the sampling distribution is centered on the parameter.
+* **Spread:** The standard error measures the spread of the sampling distribution.
+* **Shape:** The Central Limit Theorem tells us when the sampling distribution is approximately normal.
+
 ### The Empirical Rule
 
-Because the sampling distribution is approximately normal, we can use a well-known property of the normal distribution to say something precise about how far sample statistics typically fall from the population parameter. This property is called the [Empirical Rule]{.important-text}.
+When all three are in place, a well-known property of the normal distribution, the [Empirical Rule]{.important-text}, turns them into a statement about distance from the parameter.
 
 
 ```{r empirical-rule-plot, echo=FALSE, fig.align='center', fig.width=7, fig.height=4.5, out.width = "75%", fig.alt="Normal curve illustrating the Empirical Rule. The region within 1 standard deviation of the mean is shaded and labeled 68% of data, the region within 2 standard deviations is shaded and labeled 95% of data, and the region within 3 standard deviations is shaded and labeled 99.7% of data. Vertical reference lines mark -3 through 3 standard deviations on the x-axis."}
@@ -854,9 +878,7 @@ ggplot(emp_rule, aes(x = x, y = y)) +
 ```
 
 
-Applied to a sampling distribution, whose standard deviation is the standard error, this means that about 95% of sample statistics fall within approximately 2 standard errors of the population parameter. More precisely, the middle 95% of a normal distribution lies within 1.96 standard deviations of its mean, leaving 2.5% in each tail; Tutorial 11 uses that number to build confidence intervals. For the bowl, the standard error for samples of 100 was about 0.047, the value you computed in Run and observe 16.
-
-This inferential use of the Empirical Rule depends on having a defensible source of randomness, such as those built from random samples. If the sample was not drawn randomly, the usual sampling distribution may not describe the uncertainty in your estimate. The numbers may still look precise, but the inferential interpretation is no longer justified without additional assumptions.
+Apply the rule to the sampling distribution of an unbiased estimator that is approximately normal. Its center is the parameter, and its standard deviation is the standard error, so about 95% of estimates fall within approximately 2 standard errors of the parameter. More precisely, the middle 95% of a normal distribution lies within 1.96 standard deviations of its mean, leaving 2.5% in each tail. For the bowl, the standard error for samples of 100 was about 0.047, the value you computed in Run and observe 16.
 
 **Practice 19: Applying the Empirical Rule**
 
@@ -883,11 +905,315 @@ question(
 )
 ```
 
+## Confidence Intervals
+
+From the bowl experiment, we could determine the range in which approximately 95% of sample proportions fall because we knew the true proportion of red balls in the bowl, 0.375. In our Gallup survey, however, we face a different problem. We know the sample proportion is 30%, but we do not know the population proportion.
+
+What we would like to report, alongside our point estimate of 30%, is a range of plausible values for presidential approval among all American adults that takes sampling uncertainty into account. Such a range is called a [confidence interval]{.important-text}. We can use what we just learned about the sampling distribution to construct that interval.
+
+### Constructing a Confidence Interval
+
+Constructing a confidence interval requires three things. We already have two of them: a point estimate and an estimate of its standard error. The third is a choice we make: the [confidence level]{.important-text}. The confidence level specifies the percentage of intervals that will contain the parameter in the long run if we repeatedly conduct the same study and construct a confidence interval each time. When we construct intervals using the normal approximation and an estimated standard error, the percentage of intervals that actually contain the parameter is approximately equal to the confidence level rather than exactly equal to it.
+
+In the social sciences, the conventional confidence level is 95%. To see how we construct an interval at this level, recall what we learned from the Empirical Rule: approximately 95% of sample proportions fall within 1.96 standard errors of the population proportion. If our sample proportion falls within that distance of the population proportion, then adding and subtracting 1.96 standard errors from our sample proportion will give us an interval that contains the population proportion.
+
+The number of standard errors we add to and subtract from the point estimate is called the [critical value]{.important-text}. When we use the normal distribution to construct a 95% confidence interval, the critical value is 1.96.
+
+::: {.important-note}
+**Constructing a Confidence Interval**
+
+$$\text{point estimate} \pm \text{critical value} \times s.e.$$
+
+This is the formula for the symmetric confidence intervals introduced in this tutorial. Intervals constructed this way contain the parameter in approximately the stated percentage of repetitions when the estimator is unbiased and its sampling distribution is approximately normal.
+:::
+
+For our Gallup survey, we have a point estimate of 30%, which we express as a proportion, $p = 0.30$, for our calculations. We have a critical value of 1.96. The remaining quantity we need is the estimated standard error. Using the formula for the standard error of a proportion:
+
+$$s.e. = \frac{\sqrt{0.30(1-0.30)}}{\sqrt{1200}} = \frac{\sqrt{0.21}}{\sqrt{1200}} \approx 0.0132$$
+
+Multiplying the estimated standard error by the critical value gives us the [margin of error]{.important-text}:
+
+$$\text{margin of error} = 1.96 \times 0.0132 \approx 0.0259$$
+
+We subtract the margin of error from the point estimate to obtain the lower bound of the confidence interval and add it to obtain the upper bound:
+
+$$0.30 - 0.0259 = 0.2741 \qquad 0.30 + 0.0259 = 0.3259$$
+
+Expressed as percentages, our 95% confidence interval for presidential approval extends from 27.41% to 32.59%, with a margin of error of 2.59 percentage points.
+
+```{r gallup-ci-plot, echo=FALSE, warning=FALSE, message=FALSE, fig.cap="The 95% confidence interval for presidential approval: a point estimate of 30.0% with a margin of error of 2.59 percentage points, giving an interval of [27.41%, 32.59%].", fig.alt="Horizontal dot-and-whisker plot showing a single confidence interval. A point marks the estimate of 30 percent approval. A horizontal line through the point extends from 27.41 percent to 32.59 percent, representing the 95 percent confidence interval."}
+gallup_data <- tibble(
+  label    = "Approval estimate",
+  estimate = 30.0,
+  lower    = 27.41,
+  upper    = 32.59
+)
+
+ggplot(gallup_data, aes(x = estimate, y = label)) +
+  geom_errorbar(aes(xmin = lower, xmax = upper), orientation = "y",
+                width = 0.3, linewidth = 1, color = "#0072B2") +
+  geom_point(size = 3, color = "#0072B2") +
+  annotate("text", x = 30.0, y = 1.35,
+           label = "Point estimate: 30.0%",
+           color = "#0072B2", size = 3.2, fontface = "bold") +
+  annotate("text", x = 30.0, y = 0.65,
+           label = "95% CI: [27.41%, 32.59%]",
+           color = "#0072B2", size = 3.2) +
+  scale_y_discrete(expand = expansion(mult = c(0.6, 0.6))) +
+  labs(
+    title = "A 95% Confidence Interval Has a Center and a Width",
+    subtitle = "Presidential approval, Gallup sample of 1,200 adults",
+    x = "Percent Approving",
+    y = NULL
+  ) +
+  theme_minimal() +
+  theme(axis.text.y = element_blank(),
+        axis.ticks.y = element_blank())
+```
+
+Polling organizations typically report the point estimate and the margin of error rather than the endpoints of the confidence interval. In this example, they would report presidential approval of 30% with a margin of error of ±2.59 percentage points.
+
+**Apply 20: Computing a confidence interval**
+
+```{r q-ci-compute, echo=FALSE}
+question(
+  "A researcher draws a simple random sample of 400 American adults and asks each to rate Congress on a 0 to 100 feeling thermometer. The mean rating is 47.5, with a standard deviation of 24. Using the 95% critical value of 1.96, what is the 95% confidence interval for the mean rating among all American adults?",
+  correct = "Right. The interval is the mean plus and minus 1.96 standard errors.",
+  answer(
+    "[45.1, 49.9]",
+    correct = TRUE,
+    message = "The standard error is 24/√400 = 1.2, so the margin of error is 1.96 × 1.2 = 2.35."
+  ),
+  answer(
+    "[23.5, 71.5]",
+    message = "This uses the standard deviation, 24, in place of the standard error, 24/√400 = 1.2."
+  ),
+  answer(
+    "[47.4, 47.6]",
+    message = "This divides the standard deviation by n rather than by √n."
+  ),
+  answer(
+    "[46.3, 48.7]",
+    message = "This goes out one standard error rather than 1.96 standard errors."
+  ),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "Compute the standard error (s / √n), multiply it by 1.96, then add the result to and subtract it from the mean."
+)
+```
+
+### Understanding the Confidence Level
+
+Our confidence interval for presidential approval extends from 27.41% to 32.59%. Does a 95% confidence level mean there is a 95% probability that presidential approval among all American adults falls within this range?
+
+We can use our bowl experiment to examine what the 95% means. Earlier, we drew 1,000 random samples of 100 balls and calculated the proportion of red balls in each sample. We can now construct a 95% confidence interval from each of those samples.
+
+**Run and observe 21: Construct a confidence interval from each of the 1,000 samples**
+
+The code below estimates the standard error for each sample from that sample's own proportion, constructs the interval, and records in **misses** whether the interval lies entirely above or entirely below the true proportion, 0.375. Because R counts `TRUE` as 1 and `FALSE` as 0, `mean()` of **misses** gives the proportion of intervals that miss. The plot shows the intervals from the first 25 samples.
+
+```{r ex-ci-coverage, exercise=TRUE, exercise.cap="Run and observe 21", warning=FALSE, fig.alt="Dot-and-whisker plot of the 95 percent confidence intervals from the first 25 of the 1,000 samples of 100 balls, one interval per row, numbered 1 to 25. A vertical reference line marks the true proportion of red balls, 0.375. Twenty-four intervals, drawn as solid blue lines, cross the reference line and contain the true proportion. One interval, from sample 4, is drawn as a dashed red-orange line and lies entirely to one side of the reference line."}
+virtual_ci100 <- virtual_prop_red100 %>%
+  mutate(
+    se     = sqrt(p * (1 - p)) / sqrt(100),
+    lower  = p - 1.96 * se,
+    upper  = p + 1.96 * se,
+    misses = lower > 0.375 | upper < 0.375
+  )
+
+mean(virtual_ci100$misses)
+
+ggplot(data = filter(virtual_ci100, replicate <= 25),
+       mapping = aes(x = p, y = replicate, xmin = lower, xmax = upper,
+                     color = misses, linetype = misses)) +
+  geom_vline(xintercept = 0.375, color = "black") +
+  geom_errorbar(width = 0.4) +
+  geom_point() +
+  labs(
+    title    = "Twenty-Four of the First 25 Intervals Contain the True Proportion",
+    x        = "Sample Proportion of Red Balls",
+    y        = "Sample",
+    color    = "Misses 0.375",
+    linetype = "Misses 0.375"
+  )
+```
+
+The vertical reference line in the figure marks the true proportion of red balls in the bowl, 0.375. Notice that although the point estimates and the endpoints of the confidence intervals vary from sample to sample, the population proportion does not. Most of the intervals contain the population proportion, but one does not.
+
+Across all 1,000 samples, 4% of the intervals miss the population proportion, so 96% contain it. That is close to the 95% confidence level but not exactly equal to it, because each interval relies on the normal approximation and on a standard error estimated from its own sample, and because a different set of 1,000 samples would give a slightly different percentage. Approximately 95% of confidence intervals constructed in this way will contain the population parameter across repeated random samples. That is what the confidence level tells us.
+
+In our Gallup survey, we have only one confidence interval. Unlike in the bowl experiment, we do not know the population proportion, so we cannot tell whether our particular interval contains it. The 95% describes the performance of the method we used to construct the interval, not the probability that the parameter falls within our particular interval.
+
+### What Determines the Width of a Confidence Interval?
+
+The formula for constructing a confidence interval tells us that its width depends on two quantities: the standard error and the critical value.
+
+We have already investigated the two determinants of the standard error:
+
+* **Population variability:** Greater variability among cases produces a larger standard error and, consequently, a wider confidence interval.
+* **Sample size:** A larger sample produces a smaller standard error and, consequently, a narrower confidence interval.
+
+The width of a confidence interval also depends on the confidence level we choose, because different confidence levels require different critical values. The table gives the critical values for three confidence levels and the intervals they produce for the same Gallup survey data.
+
+<table class="qpa-table compact">
+  <caption>Confidence Intervals for Presidential Approval at Three Confidence Levels</caption>
+  <thead>
+    <tr>
+      <th scope="col">Confidence level</th>
+      <th scope="col">Critical value (normal distribution)</th>
+      <th scope="col">Confidence interval</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row">90%</th>
+      <td>1.645</td>
+      <td>[27.82%, 32.18%]</td>
+    </tr>
+    <tr>
+      <th scope="row">95%</th>
+      <td>1.960</td>
+      <td>[27.41%, 32.59%]</td>
+    </tr>
+    <tr>
+      <th scope="row">99%</th>
+      <td>2.576</td>
+      <td>[26.59%, 33.41%]</td>
+    </tr>
+  </tbody>
+</table>
+
+Notice that although the point estimate and the standard error are the same for all three intervals, their widths differ. This makes intuitive sense: the more confident we want to be that our method produces an interval containing the parameter, the wider a range of values we need to include. A higher confidence level requires a larger critical value, extending the interval farther on either side of the point estimate.
+
+This is an important distinction. Population variability and sample size affect the precision of the estimator. Changing the confidence level does not change that precision; it changes how far the interval extends on either side of the point estimate.
+
+**Apply 22: Changing the confidence level**
+
+```{r q-ci-width, echo=FALSE}
+question(
+  "Using the same Congress ratings (mean = 47.5, s = 24, n = 400), the researcher constructs a 99% confidence interval as well as a 95% interval. Which statement correctly describes what changes and what stays the same?",
+  correct = "Right. Only the critical value changes; the standard error and the precision of the estimator do not.",
+  answer(
+    "The 99% interval is wider because the critical value is larger, not because the standard error changes.",
+    correct = TRUE,
+    message = "Both intervals use the same estimate and the same standard error, 1.2, so the precision of the estimator is the same. The critical value rises from 1.96 to 2.576, so the margin of error grows from 2.35 to 3.09."
+  ),
+  answer(
+    "The 99% interval is wider because the estimator is less precise at the 99% confidence level.",
+    message = "Precision is set by the standard error, which comes from the data and does not change with the confidence level."
+  ),
+  answer(
+    "The 99% interval is wider because its standard error is larger.",
+    message = "The standard error is 24/√400 = 1.2 for both intervals. The critical value is what changes."
+  ),
+  answer(
+    "The 99% interval is narrower because higher confidence requires a more precise estimate.",
+    message = "A higher confidence level uses a larger critical value, which makes the interval wider, not narrower."
+  ),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "Which quantities come from the data, and which one does the researcher choose?"
+)
+```
+
+### Interpreting a Confidence Interval
+
+Our Gallup survey produced a point estimate of 30% and a 95% confidence interval of approximately 27% to 33%. The interval gives us information about both the level of presidential approval and how precisely we have estimated it. Importantly, every value in the interval is well below 50%. Thus, the survey provides evidence that fewer than half of American adults approve of the president's performance.
+
+Now return to our study of whether voters punish the incumbent party when the economy weakens. Suppose we find that the incumbent party's mean vote share in the 2024 presidential election was four percentage points lower in states where unemployment rose than in states where it fell. Consider how our interpretation of that estimated difference would change depending on the confidence interval.
+
+<table class="qpa-table compact">
+  <caption>Two Hypothetical Results for the Difference in the Incumbent Party's Mean Vote Share (percentage points)</caption>
+  <thead>
+    <tr>
+      <th class="qpa-corner" scope="col"><span class="visually-hidden">Scenario</span></th>
+      <th scope="col">Point estimate</th>
+      <th scope="col">95% confidence interval</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row">Scenario A</th>
+      <td>&minus;4</td>
+      <td>[&minus;6, &minus;2]</td>
+    </tr>
+    <tr>
+      <th scope="row">Scenario B</th>
+      <td>&minus;4</td>
+      <td>[&minus;10, 2]</td>
+    </tr>
+  </tbody>
+</table>
+
+In both scenarios, our point estimate is the same. In Scenario A, however, all the values in the confidence interval are negative. This provides evidence of a negative relationship between rising unemployment and electoral support for the incumbent party.
+
+In Scenario B, the estimate is much less precise. The confidence interval includes values consistent with a substantial negative relationship, no relationship, and even a small positive relationship. We have much weaker evidence of a negative relationship.
+
+Although the uncertainty in this study comes from the data-generating process rather than from sampling, the logic of interpreting the confidence interval is the same. When reporting the results of political research, we therefore want to communicate not only what we have estimated but also the uncertainty surrounding that estimate. Both are important in determining what conclusions we can reasonably draw from our data.
+
 ## Check Your Understanding
 
-Now let's step back from the simulation and work with the ideas on their own. The bowl made sampling variation visible; these questions ask you to reason about it without one in front of you. Focus on telling the three distributions apart, and on what random sampling does and does not guarantee about an estimate.
+Now step back from the bowl and apply the reasoning to political research. Each question describes a study and asks you to decide what the researcher wants to learn, what kind of uncertainty the estimate faces, or what the estimate can and cannot tell us.
 
-**Apply 20: Which distribution is this?**
+**Apply 23: Is inference needed?**
+
+```{r q-need-inference, echo=FALSE}
+question(
+  "A researcher wants to know what proportion of the current members of the U.S. Senate are women. She records the gender of all 100 senators and computes the proportion who are women. Does she need statistical inference to answer her question?",
+  correct = "Right. With every senator observed, the statistic answers her question directly.",
+  answer(
+    "No. The parameter is the proportion of all current senators who are women, and she observed every senator.",
+    correct = TRUE,
+    message = "Her question concerns a characteristic of a population she observed in full, so the proportion she computed answers it directly."
+  ),
+  answer(
+    "Yes. The proportion is a statistic, and a statistic is always a point estimate of a parameter.",
+    message = "A statistic is a point estimate only when it is used to learn about a parameter it does not directly answer. Here she observed every case her question is about."
+  ),
+  answer(
+    "Yes. The senators' genders could have come out differently, so the proportion is subject to process uncertainty.",
+    message = "Process uncertainty matters when the question is about the process that generated the outcomes. Her question is about who the current senators are."
+  ),
+  answer(
+    "No, because 100 senators is too small a group for statistical inference to be meaningful.",
+    message = "Size is not the reason. Inference is unnecessary because she observed every case in the population her question is about."
+  ),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "Ask what her question is about, and whether she observed every case it concerns."
+)
+```
+
+**Apply 24: Which source of uncertainty?**
+
+```{r q-which-uncertainty, echo=FALSE}
+question(
+  "A researcher has data on every U.S. county in the 2024 presidential election. Counties where unemployment rose gave the incumbent party a smaller mean proportion of the vote than counties where it fell. She wants to know whether rising unemployment reduces support for the incumbent party in presidential elections. Which source of uncertainty does her estimate face?",
+  correct = "Right. She observed every county, but the votes could have come out differently.",
+  answer(
+    "Process uncertainty, because the votes in every county could have come out differently.",
+    correct = TRUE,
+    message = "Her question is about the process that produces votes, and unpredictable influences on the vote could have produced different outcomes, even with every county observed."
+  ),
+  answer(
+    "Sampling uncertainty, because a different set of counties could have been chosen for the study.",
+    message = "She has every county, so no other set of counties could have been chosen. The uncertainty comes from outcomes that could have come out differently."
+  ),
+  answer(
+    "Neither, because her data include every county in the country.",
+    message = "Observing every county removes sampling uncertainty. Her question is about the process that produced the votes, which could have produced different outcomes."
+  ),
+  answer(
+    "Both sampling and process uncertainty, because any estimate of a relationship faces both.",
+    message = "Sampling uncertainty arises only when some cases of the population were not observed. She observed every county."
+  ),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "Ask two things: did she observe every case, and is her question about the counties or about the process that produced the votes?"
+)
+```
+
+**Apply 25: Which distribution is this?**
 
 ```{r q-which-distribution, echo=FALSE}
 question(
@@ -931,69 +1257,187 @@ question(
 )
 ```
 
-**Apply 21: What a small standard error does not tell you**
+**Apply 26: Unbiasedness and precision**
 
-```{r q-bias-vs-se, echo=FALSE}
+The figure shows the sampling distributions of two estimators of the proportion of adults in a state who voted in the last election. The vertical line marks the true proportion.
+
+```{r unbiased-precise-plot, echo=FALSE, warning=FALSE, message=FALSE, fig.height=5, fig.alt="Two histograms stacked vertically on the same horizontal axis, which runs from 0.50 to 0.70 and shows the estimated proportion who voted. A vertical red-orange line in both panels marks the true proportion, 0.60. The top panel, Estimator A, is a wide histogram running from about 0.50 to 0.70 and centered on the line at 0.60. The bottom panel, Estimator B, is a narrow histogram running from about 0.63 to 0.69 and centered near 0.66, to the right of the line; none of its estimates reaches 0.60."}
+set.seed(1717)
+two_estimators <- data.frame(
+  estimate = c(rbinom(1000, 200, 0.60) / 200,
+               rbinom(1000, 2000, 0.66) / 2000),
+  estimator = rep(c("Estimator A", "Estimator B"), each = 1000)
+)
+
+ggplot(two_estimators, aes(x = estimate)) +
+  geom_histogram(binwidth = 0.005, fill = "#0072B2", color = "black") +
+  geom_vline(xintercept = 0.60, color = "#D55E00", linewidth = 1) +
+  annotate("text", x = 0.598, y = Inf, vjust = 1.5, hjust = 1,
+           label = "True proportion = 0.60", color = "#D55E00", size = 3.5) +
+  facet_wrap(~ estimator, ncol = 1) +
+  labs(title = "Sampling Distributions of Two Estimators",
+       subtitle = "Each histogram approximates a sampling distribution with 1,000 samples",
+       x = "Estimated proportion who voted",
+       y = "Frequency") +
+  theme_minimal()
+```
+
+```{r q-unbiased-precise, echo=FALSE}
 question(
-  "An online poll invites anyone who visits a news site to answer,
-  and 60,000 people respond. The standard error of the estimated
-  vote share is very small. Does that mean the estimate is close
-  to the true vote share?",
-  correct = "Right. A small standard error says the estimate is stable, not that it is centered on the truth.",
+  "Which statement correctly describes Estimator A and Estimator B?",
+  correct = "Right. Unbiasedness concerns where the sampling distribution is centered; precision concerns how spread out it is.",
   answer(
-    "No. The standard error describes how much the estimate would
-    vary across repeated samples drawn the same way.",
+    "Estimator A is unbiased, and Estimator B is more precise.",
     correct = TRUE,
-    message = "Every one of those repeated samples would come from the same self-selected group, so the whole sampling distribution is centered away from the true vote share. Collecting more responses tightens it around the wrong value."
+    message = "A's sampling distribution is centered on 0.60, so A is unbiased. B's is narrower, so B is more precise, even though it is centered away from 0.60."
   ),
   answer(
-    "Yes. With 60,000 responses the Central Limit Theorem
-    guarantees the estimate is close to the truth.",
-    message = "The CLT describes the shape of the sampling
-    distribution, not where it is centered. It applies here, and
-    the distribution is approximately normal --- around a value
-    that is not the population parameter."
+    "Estimator B is unbiased and more precise, because its estimates are tightly clustered.",
+    message = "Tight clustering is precision, not unbiasedness. B's estimates cluster around a value above 0.60."
   ),
   answer(
-    "Yes. A small standard error means small sampling error, and
-    sampling error is what separates an estimate from the truth.",
-    message = "Sampling error is one source of difference between
-    an estimate and the truth, not the only one. Sampling bias is
-    a second, and the standard error says nothing about it."
+    "Estimator A is unbiased and therefore more precise, because it is centered on the true proportion.",
+    message = "Being centered on the true proportion does not make an estimator precise. A's estimates are spread much more widely than B's."
   ),
   answer(
-    "No, because 60,000 is too small a sample to estimate a
-    national vote share.",
-    message = "The sample size is not the problem. A far smaller
-    random sample would give a better estimate than this one,
-    because the way the cases were selected matters more here
-    than how many there are."
+    "Estimator B is unbiased, and Estimator A is more precise, because A's estimates cover a wider range.",
+    message = "A wider range means less precision, not more. And only A's sampling distribution is centered on 0.60."
   ),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "The standard error measures spread across repeated samples. What would every one of those repeated samples have in common here?"
+  try_again = "Look at two things separately: where each histogram is centered relative to the line, and how spread out each one is."
+)
+```
+
+**Apply 27: Which interval is narrower?**
+
+```{r q-two-determinants, echo=FALSE}
+question(
+  htmltools::HTML(paste0(
+    "<p>Two researchers want to estimate the mean number of hours adults spend following political news each week in their respective states. Both will use simple random sampling. Previous research provides information about population variability.</p>",
+    "<table class='qpa-table compact'>",
+    "<caption>Planned Studies of Hours Spent Following Political News</caption>",
+    "<thead><tr>",
+    "<th class='qpa-corner' scope='col'><span class='visually-hidden'>Quantity</span></th>",
+    "<th scope='col'>State A</th>",
+    "<th scope='col'>State B</th>",
+    "</tr></thead><tbody>",
+    "<tr><th scope='row'>Planned sample size</th><td>100</td><td>400</td></tr>",
+    "<tr><th scope='row'>Population standard deviation</th><td>4 hours</td><td>12 hours</td></tr>",
+    "</tbody></table>",
+    "<p>Which study will produce the narrower 95% confidence interval for its state's mean?</p>"
+  )),
+  correct = "Right. Sample size alone cannot tell you which interval is narrower.",
+  answer(
+    "State A's, because its standard error, 0.4 hours, is smaller than State B's, 0.6 hours.",
+    correct = TRUE,
+    message = "The standard errors are 4 / √100 = 0.4 and 12 / √400 = 0.6 hours, so with the same critical value the margins of error are 0.78 and 1.18 hours."
+  ),
+  answer(
+    "State B's, because its sample is four times as large, and quadrupling the sample size halves the standard error.",
+    message = "Quadrupling the sample size halves the standard error only when population variability is the same. State B's standard deviation is three times as large."
+  ),
+  answer(
+    "Neither, because both intervals use the 95% confidence level and therefore the same critical value, 1.96.",
+    message = "The critical value is the same, but the width also depends on the standard error, which differs between the two studies."
+  ),
+  answer(
+    "Neither, because State B's larger sample exactly offsets the greater variability of its population.",
+    message = "Quadrupling the sample size halves the standard error, but tripling the standard deviation triples it, so State B's standard error is larger: 0.6 hours compared with 0.4."
+  ),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "The width depends on the critical value and the standard error. Compute each study's standard error."
+)
+```
+
+**Apply 28: What the confidence level means**
+
+```{r q-confidence-level, echo=FALSE}
+question(
+  "A researcher draws a simple random sample of 900 American adults and estimates the proportion who approve of the way the president is handling his job at 0.40, with an estimated standard error of 0.016. The 95% confidence interval is [0.369, 0.431]. Which interpretation is justified?",
+  correct = "Right. The 95% describes the method, not this particular interval.",
+  answer(
+    "If samples were drawn this way many times, approximately 95% of the intervals constructed would contain the true proportion.",
+    correct = TRUE,
+    message = "This particular interval either contains the true proportion or does not, and we cannot know which."
+  ),
+  answer(
+    "There is a 95% probability that the true proportion of adults who approve lies between 0.369 and 0.431.",
+    message = "The true proportion is fixed. The 95% describes how often the method produces intervals that contain it."
+  ),
+  answer(
+    "If samples were drawn this way many times, 95% of the sample proportions would fall between 0.369 and 0.431.",
+    message = "Sample proportions are centered on the true proportion, not on this sample's 0.40, so this interval does not describe where they fall."
+  ),
+  answer(
+    "The true proportion lies between 0.369 and 0.431, because the sample proportion is an unbiased estimator.",
+    message = "Unbiasedness means estimates are centered on the parameter across samples. It does not guarantee that this interval contains it."
+  ),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "Ask what varies from one sample to the next: the true proportion or the interval?"
+)
+```
+
+**Apply 29: What the interval tells us**
+
+```{r q-interval-conclusion, echo=FALSE}
+question(
+  "Suppose a researcher uses data from all fifty states and estimates that mean turnout in the 2024 presidential election was 2.5 percentage points higher in states that mailed a ballot to every registered voter than in states that did not. The researcher wants to learn about the relationship between mailing ballots to every registered voter and turnout more generally, not merely to describe the 2024 election. The 95% confidence interval for the difference is [0.8, 4.2] percentage points. Which conclusion is justified?",
+  correct = "Right. Every value in the interval is positive.",
+  answer(
+    "The data provide evidence of a positive relationship between mailing every voter a ballot and turnout, because every value in the interval is positive.",
+    correct = TRUE,
+    message = "The interval reflects process uncertainty: the election could have produced different outcomes under the same conditions."
+  ),
+  answer(
+    "No inference is needed, because the data include all fifty states, so 2.5 percentage points is the true difference.",
+    message = "The researcher wants to learn about the relationship beyond this one election, so the estimate faces process uncertainty."
+  ),
+  answer(
+    "Mailing every registered voter a ballot raises turnout by at least 0.8 and at most 4.2 percentage points.",
+    message = "The bounds are not established limits, and a difference between states does not by itself establish that mailing ballots causes higher turnout."
+  ),
+  answer(
+    "The data provide only weak evidence of a positive relationship, because the interval includes values as small as 0.8 percentage points.",
+    message = "Every value in the interval is positive, so the data provide evidence of a positive relationship. A small lower bound means the relationship could be modest, not that the evidence for it is weak."
+  ),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "Look at the sign of every value in the interval. What does that say about the relationship?"
 )
 ```
 
 ## The Takeaways
 
-This tutorial built the foundation for [statistical inference]{.important-text} --- the logical chain that connects sampling variation to the standard error, the Central Limit Theorem, and ultimately to the hypothesis tests and confidence intervals in Tutorial 11.
+In empirical research, we often have just one set of data and one estimate of a parameter. The challenge of statistical inference is to understand what that estimate can tell us about the parameter. In this tutorial, we developed the reasoning that allows us to meet that challenge and used it to construct and interpret confidence intervals.
 
-**The problem statistical inference solves.** You have a [sample]{.important-text} drawn from a [population]{.important-text}, and from it a [sample statistic]{.important-text} --- a mean, proportion, or correlation computed from your data. Used as your single best guess at the corresponding [population parameter]{.important-text}, which you cannot observe directly, it is a [point estimate]{.important-text}. The obstacle is [sampling variation]{.important-text}: different random samples from the same population produce different estimates, so yours could differ from the truth by some unknown amount. The gap between your estimate and the truth is [sampling error]{.important-text} --- random, unavoidable, and quantifiable, which is what makes inference possible at all.
+A [statistic]{.important-text} is a quantity computed from our data. When we use it to learn about an unknown [parameter]{.important-text}, it is a [point estimate]{.important-text}. We use [statistical inference]{.important-text} to learn about a [population]{.important-text} we observe only in part or about the [data-generating process]{.important-text} that produced the outcomes we observe. [Sampling uncertainty]{.important-text} arises because we could have observed a different [sample]{.important-text}, while [process uncertainty]{.important-text} arises because we could have observed different outcomes.
 
-**The sampling distribution is the key.** If you could draw many repeated samples from the same population and compute your statistic each time, the distribution of those statistics is the [sampling distribution]{.important-text}. Keep it distinct from the other two. The [population distribution]{.important-text} is the spread of individual cases across the whole population, and the [sample distribution]{.important-text} is their spread in the one sample you drew. A sampling distribution is neither: it is a distribution of summary numbers, one per sample, rather than of individual observations. You never observe it directly --- but theory tells you its shape, its center, and its spread. For the sample means and proportions considered in this tutorial, [random sampling]{.important-text} produces sampling distributions centered on the corresponding population parameters --- the statistics are [unbiased estimators]{.important-text}, centered on the parameter across many samples even though any one sample can differ from it. That centering depends on the sampling process not systematically favoring some parts of the population over others, not on any one sample turning out [representative]{.important-text}. A sampling process that systematically over- or underrepresents some members introduces [sampling bias]{.important-text}, which no amount of data corrects and which sampling error cannot describe. Their spread is measured by the [standard error]{.important-text}.
+[Random sampling]{.important-text} selects cases by chance. In [simple random sampling]{.important-text}, every possible sample of a given size is equally likely to be selected. This avoids [sampling bias]{.important-text} but does not guarantee that any particular sample is [representative]{.important-text}. Estimates can differ across random samples ([sampling variation]{.important-text}), and the difference between a particular sample estimate and the population parameter is its [sampling error]{.important-text}.
 
-The [Central Limit Theorem]{.important-text} makes inference practical. For sufficiently large samples, the sampling distribution of the mean or proportion follows an approximately [normal distribution]{.important-text} regardless of the shape of the population. Because it is normal, the [Empirical Rule]{.important-text} applies: about 95% of sample statistics fall within roughly two standard errors of the population parameter. That is what lets you make probability statements about how far an estimate is likely to fall from the population parameter even when the population distribution itself is not normal. Larger samples produce smaller standard errors, which means greater [precision]{.important-text}.
+The [population distribution]{.important-text} and [sample distribution]{.important-text} describe individual observations. The [sampling distribution]{.important-text}, in contrast, describes how a statistic varies across repetitions of the research.
 
-Tutorial 11 uses this foundation to introduce the two main tools of statistical inference: hypothesis tests, which ask how surprising an observed result would be if a specified claim were true, and confidence intervals, which give a range of plausible values for an unknown quantity. The sampling setting developed here is the clearest starting point for understanding both.
+An [estimator]{.important-text} is a rule for producing an estimate from data. We want it to have two properties: [unbiasedness]{.important-text} and [precision]{.important-text}. An [unbiased estimator]{.important-text} produces estimates that are centered on the parameter. A precise estimator produces estimates that cluster tightly together. Getting the answer right on average does not guarantee that any particular estimate is close to the parameter.
+
+The [standard error]{.important-text} measures the spread of the sampling distribution. For sample means and proportions obtained through simple random sampling, greater population variability produces larger standard errors, while larger samples produce smaller standard errors. The gains in precision from increasing the sample size diminish as the sample grows.
+
+The [Central Limit Theorem]{.important-text} tells us that, for sufficiently large simple random samples, the sampling distributions of means and proportions approximate a [normal distribution]{.important-text}. When an estimator is unbiased and its sampling distribution is approximately normal, we can use the [Empirical Rule]{.important-text} to determine that approximately 95% of estimates fall within two standard errors of the parameter.
+
+A [confidence interval]{.important-text} provides a range of plausible values for the parameter that reflects the uncertainty surrounding the point estimate. Its endpoints are obtained by adding and subtracting the [margin of error]{.important-text}, which is the [critical value]{.important-text} multiplied by the estimated standard error. The interval's width depends on population variability, sample size and the chosen [confidence level]{.important-text}. Changing the confidence level does not change the precision of the estimator.
+
+The confidence level describes how frequently the method used to construct confidence intervals produces intervals containing the parameter across repetitions of the research. With the normal approximation and an estimated standard error, this coverage is approximately equal to the specified confidence level. It does not tell us the probability that our particular interval contains the parameter.
+
+When interpreting the results of political research, we want to consider both what we have estimated and the uncertainty surrounding that estimate. Together, they determine what conclusions we can reasonably draw from our evidence.
 
 ```{r tutorial-success-banner-10, results="asis", echo=FALSE}
 cat('
 <p class="tutorial-complete"
    role="status"
-   aria-label="Wonderful work! You can now explain the logic of statistical inference, including sampling variation, sampling distributions, the Central Limit Theorem, and standard error.">
+   aria-label="Wonderful work! You can now explain the logic of statistical inference, including sampling variation, sampling distributions, the Central Limit Theorem, and the standard error, and construct and interpret confidence intervals.">
   <span aria-hidden="true">🎉</span>
-  Wonderful work! You can now explain the logic of statistical inference, including sampling variation, sampling distributions, the Central Limit Theorem, and standard error.
+  Wonderful work! You can now explain the logic of statistical inference, including sampling variation, sampling distributions, the Central Limit Theorem, and the standard error, and construct and interpret confidence intervals.
 </p>
 ')
 ```
