@@ -25,11 +25,11 @@ In this tutorial you will learn:
 * How to choose which variables to include and why, including the logic of controlling for competing explanations
 * How to interpret the slope on a nominal variable with three or more categories, using `factor()` and `relevel()`
 * How to center a continuous predictor so that the intercept describes a typical case rather than one outside the data
-* How to assess model fit using the Multiple $R^2$ for the share of variation explained and the residual standard error for the spread of the residuals, and when to prefer the Adjusted $R^2$ --- comparing models with different numbers of predictors
+* How to assess model fit using the Multiple $R^2$ for the proportion of variation explained and the residual standard error for the spread of the residuals, and when to prefer the Adjusted $R^2$ --- comparing models with different numbers of predictors
 * How to present a fitted model in a publication-style table with `stargazer()`
 
 ::: {.important-note}
-**Before you begin.** This tutorial follows the reading **Multiple Regression**, which sets out why controlling for other variables is necessary and what including one does and does not buy you. Read it before working through this tutorial: [open the reading](qpa-readings/MultipleRegression.html){target="_blank"} in a new tab, or run `open_reading("multiple-regression")` in the R console.
+**Before you begin.** This tutorial follows the reading **Multiple Regression**, which explains why one predictor is rarely enough and how to decide which variables a model must include. Read it before working through this tutorial: [open the reading](qpa-readings/MultipleRegression.html){target="_blank"} in a new tab, or run `open_reading("multiple-regression")` in the R console.
 :::
 
 ```{r setup, include=FALSE}
@@ -123,58 +123,59 @@ qog$democ <- dplyr::case_when(
 qog$democ_f <- factor(qog$democ, labels = c("Autocracy", "Partial Democracy", "Democracy"))
 model_gov <- lm(wbgi_cce ~ wdi_fertility + ipu_l_sw + democ_f, data = qog)
 model_gov_dem <- lm(wbgi_cce ~ wdi_fertility + ipu_l_sw + relevel(democ_f, ref = "Democracy"), data = qog)
-model1 <- lm(dem2p_percent ~ mortality_risk_25_45 + wage_growth + college_grad_percent + hispanic_percent + white_percent + Black_percent, data = counties)
-model_simple <- lm(dem2p_percent ~ wage_growth, data = counties)
+counties_model <- dplyr::filter(counties, !is.na(wage_growth),
+                                !is.na(mortality_risk_25_45), !is.na(college_grad_percent),
+                                !is.na(hispanic_percent), !is.na(white_percent),
+                                !is.na(Black_percent))
+model1 <- lm(dem2p_percent ~ mortality_risk_25_45 + wage_growth + college_grad_percent + hispanic_percent + white_percent + Black_percent, data = counties_model)
+model_simple <- lm(dem2p_percent ~ wage_growth, data = counties_model)
 ```
 
-## Why Control for Other Variables?
+## Why Multiple Regression?
 
-Before running a model, it is worth being clear about why [multiple regression]{.important-text} exists in the first place. There are two central reasons to include additional variables in an additive multiple-regression model. A third possibility --- conditional relationships, where the association between one variable and the outcome depends on the level of another --- requires an interaction term rather than simply adding a variable, and will be introduced in Tutorial 17.
+Most political outcomes have more than one explanation. Whether a county votes for the incumbent party may depend on its economy, but also on the education, health and racial composition of its residents. Simple regression examines these explanations one at a time. [Multiple regression]{.important-text} examines several explanatory variables at once, estimating the relationship between each one and the outcome in a single model.
 
-**Spurious relationships.** Sometimes two variables are associated only because a third is related to both, and there is no relationship between them at all. Suppose you found that counties with more coffee shops per person gave Hillary Clinton a higher share of the vote. Nothing about a coffee shop changes how anyone votes --- both are consequences of population density, and dense places differ from sparse ones in ways that matter for elections. If that is the whole story, controlling for density makes the coffee-shop association disappear. Not merely shrink: disappear, because the original association came from nothing but their shared relationship with density. A third variable that produces an association like this is called a [confounder]{.important-text}, and the distortion it produces is confounding.
+Examining them together matters because a relationship between two variables, studied alone, can be misleading. Counties with more college graduates tend to have higher wage growth, and college attainment is also related to the vote. Regress the vote on wage growth alone and the slope includes differences that belong to education, so it misstates the relationship between wage growth and the vote. When a variable left out of the model affects the outcome and is related to a predictor in the model, but could not have been caused by that predictor, the predictor's coefficient partly reflects the omitted variable. This is [omitted variable bias]{.important-text}, and it can make a coefficient too large, too small or even the wrong sign.
 
-```{r diagram-spurious, echo=FALSE, out.width="46%", fig.align="center", fig.alt="A path diagram with three boxes. A box labeled X2, omitted cause, sits at the left with one arrow to a box labeled X1, explanatory variable, at the upper right, and a second arrow to a box labeled Y, outcome variable, at the lower right. No arrow runs between X1 and Y."}
-knitr::include_graphics("images/spurious.png")
-```
+Variables belong in a model for different reasons, and theory and the research question decide which ones to include. Some represent competing explanations. A [confounder]{.important-text}, such as college attainment here, is related to the predictor and affects the outcome, but the predictor could not have caused it; leaving it out produces omitted variable bias. Some help explain how a relationship comes about. A [mediator]{.important-text} is a variable we expect the predictor to affect, and through which the predictor affects the outcome; because adding it changes what the predictor's coefficient describes, the model is reported both with and without it. Others are unrelated to the predictor but help explain variation in the outcome, and including them can also make the estimate of the predictor's coefficient more precise. The Multiple Regression reading develops these distinctions. A variable can also change the relationship itself: in a conditional relationship, the association between a predictor and the outcome depends on the value of another variable. That requires an interaction term rather than an added variable, and Tutorials 17 and 18 cover conditional models.
 
-**Multiple correlated causes.** More often the bivariate estimate is wrong about its size. Most political and social outcomes have several causes, and the variables representing them are correlated with one another: counties with more college graduates tend to have higher wage growth and lower mortality risk. Regress the vote on wage growth alone and the slope absorbs differences that are also associated with education and health. Controlling for them does not make the wage-growth relationship vanish --- it changes its magnitude, because the estimate is no longer carrying those other characteristics of the same counties. This is [omitted variable bias]{.important-text}, and it is the main reason you will almost never see a published regression with only one predictor.
-
-```{r diagram-correlated, echo=FALSE, out.width="70%", fig.align="center", fig.alt="A path diagram with three boxes. A box labeled X1, explanatory variable, at the left has an arrow to a box labeled X2, correlated cause, above centre, which in turn has an arrow to a box labeled Y, outcome variable, at the right. A second arrow runs directly from X1 to Y."}
-knitr::include_graphics("images/correlated.png")
-```
-
-The remedy in both cases is the same: include the relevant variables in the model. Once you do, each coefficient is estimated holding the other variables constant. That is the meaning of the phrase you will see throughout this tutorial: **controlling for all other variables in the model**, or equivalently, [all else equal]{.important-text}.
+Once a variable is in the model, each coefficient describes the relationship between its predictor and the outcome holding the other variables constant. That is the meaning of the phrase you will see throughout this tutorial: **controlling for all other variables in the model**, or equivalently, [all else equal]{.important-text}. It does not mean the model finds counties with identical values on the other variables; it estimates all the relationships at once, using the available observations. The advantage is that the coefficient on wage growth no longer includes differences that belong to education or to the other variables in the model.
 
 ::: {.caution}
-**Controlling for variables reduces some alternative explanations but does not eliminate them.** Multiple regression holds measured variables constant, which is more informative than a simple bivariate association --- but it cannot guarantee that all relevant differences between cases have been accounted for. Variables not included in the model may still distort the relationships we estimate. Causal conclusions require a research design and assumptions that justify them; regression coefficients alone describe partial associations among the variables included in the model. Throughout this tutorial, estimates are described as relationships and associations, not causes.
+**Controlling for variables reduces some alternative explanations but does not eliminate them.** Multiple regression holds measured variables constant, which is more informative than a simple bivariate association --- but it cannot guarantee that all relevant differences between cases have been accounted for. Variables not included in the model may still distort the relationships we estimate. Causal conclusions require a research design that justifies them; regression coefficients alone describe partial associations among the variables included in the model. Throughout this tutorial, estimates are described as relationships and associations, not causes.
 :::
 
 ## Do Voters Reward the Incumbent Party for Economic Growth, Controlling for Other County Characteristics?
 
-Does the association between local economic conditions and presidential voting hold up once we account for other features of counties that might be related to both? A simple regression of Clinton's two-party vote percent on wage growth --- the kind you estimated in Tutorial 14 --- finds a positive association, consistent with retrospective voting theory. But counties with higher wage growth also tend to have higher education levels, lower mortality risk, and different racial compositions. We include these variables because each is plausibly related to both local economic conditions and presidential voting and may therefore contribute to the bivariate association. This example tests whether the wage-growth association holds up once those other characteristics are controlled for.
+Does the association between local economic conditions and presidential voting hold up once we account for other features of counties that might be related to both? A simple regression of Clinton's two-party vote percent on wage growth finds a positive association, consistent with retrospective voting theory. But counties with higher wage growth also tend to have higher education levels, lower mortality risk, and different racial compositions. We include these variables because each is plausibly related to both local economic conditions and presidential voting and may therefore contribute to the bivariate association. This example tests whether the wage-growth association holds up once those other characteristics are controlled for.
 
 ::: {.hypothesis}
-In a comparison of [counties], those with [higher economic growth] will tend to have [a higher vote share for the incumbent party] than will those with [lower economic growth].
+In a comparison of [counties], those with [higher economic growth] will tend to have [a higher percentage of the vote for the incumbent party] than will those with [lower economic growth].
 :::
 
 The data frame **counties** contains **wage_growth**, the percent by which wages grew or fell in a county between the third quarter of 2015 and the third quarter of 2016, and **dem2p_percent**, the percent of the two-party vote cast for Hillary Clinton in the November 2016 election. Every variable in **counties** describes the county as of 2016. Both variables are already measured in percentage points, so a one-unit increase in either is a one-percentage-point increase --- wage growth moving from 4% to 5%, for example --- not a one-percent relative increase on top of whatever the value already was. These sound similar but mean very different things, and the distinction matters when you interpret the estimated association.
 
 Missing values are few but not zero. Of the 3,112 counties, **dem2p_percent** has none; **wage_growth** and **Black_percent** are each missing for 2; **mortality_risk_25_45**, **college_grad_percent**, **hispanic_percent** and **white_percent** for 1 each. A regression uses only the counties with a recorded value on every variable in the model --- here 3,108 of the 3,112, since several of those gaps fall in the same counties.
 
-The other variables we include as controls are **mortality_risk_25_45**, **college_grad_percent**, **hispanic_percent**, **white_percent**, and **Black_percent**. Each was chosen because it is plausibly related to both local economic conditions and presidential voting. That combination is what can make a variable a relevant control: if counties with higher wage growth also have more college graduates, and college attainment independently predicts the vote, then the simple two-variable slope on wage growth is partly measuring education. Which variables belong in the model is a question for the theoretical argument, not for correlations alone.
+The other variables we include as controls are **mortality_risk_25_45**, **college_grad_percent**, **hispanic_percent**, **white_percent**, and **Black_percent**. We expect each to be related to both local economic conditions and presidential voting, and none is something a year of wage growth could have changed: mortality risk, for example, is estimated from data that end in 2014, before the period of wage growth began. Those expectations are why we treat them as potential confounders and include them as controls. If counties with higher wage growth also have more college graduates, and college attainment is related to the vote in its own right, then the simple two-variable slope on wage growth partly reflects education. Which variables belong in the model is a question for the theoretical argument, not for correlations alone.
 
 ### Estimate the Regression
 
-Before estimating the full model, run the model below with wage growth alone. Note the slope on **wage_growth**, the intercept, and the $R^2$ --- if the confounders are doing real work, all three will change when we add them.
+Before estimating the full model, estimate the model with wage growth alone. To compare the two models, both must use the same counties, so the code first keeps the 3,108 counties with a recorded value on every predictor in the full model; Clinton's vote percent is recorded for every county. `filter()` keeps the counties that meet every condition listed, and each `!is.na()` condition requires a recorded value on one variable. Note the slope on **wage_growth**, the intercept, and the $R^2$, so you can compare them with the full model's.
 
 **Run and observe 1: The simple regression baseline**
 
 ```{r exercise-simple-baseline, exercise=TRUE, exercise.cap="Run and observe 1"}
-model_simple <- lm(dem2p_percent ~ wage_growth, data = counties)
+library(dplyr)
+counties_model <- filter(counties, !is.na(wage_growth),
+                         !is.na(mortality_risk_25_45), !is.na(college_grad_percent),
+                         !is.na(hispanic_percent), !is.na(white_percent),
+                         !is.na(Black_percent))
+model_simple <- lm(dem2p_percent ~ wage_growth, data = counties_model)
 summary(model_simple)
 ```
 
-The output shows a slope of 0.456 on **wage_growth**. The simple slope combines the wage-growth association with any overlapping associations involving omitted county characteristics. Adding theoretically relevant controls lets us see how much the wage-growth coefficient changes when those measured differences are held constant. The $R^2$ of about 0.017 also shows how little of the vote's variation this single variable captures; you will see whether the full model accounts for substantially more of the variation in Clinton's vote.
+The output shows a slope of 0.454 on **wage_growth**. The simple slope combines the wage-growth association with any overlapping associations involving omitted county characteristics. Adding theoretically relevant controls lets us see how much the wage-growth coefficient changes when those measured differences are held constant. The $R^2$ of about 0.017 also shows how little of the vote's variation this single variable captures; you will see whether the full model accounts for substantially more of the variation in Clinton's vote.
 
 Now add the controls. The `lm()` formula extends naturally to multiple predictors: where you previously wrote `outcome ~ predictor`, you now write `outcome ~ predictor1 + predictor2 + predictor3`, listing each variable separated by a `+`. Everything else stays the same: the `data =` argument, the assignment to a named object, and the call to `summary()`. The formula is written across multiple lines --- R allows you to break a call anywhere after a comma or `+` operator, and continue on the next line. This keeps long formulas readable without horizontal scrolling, and is good practice whenever a formula has more than two or three variables.
 
@@ -184,7 +185,7 @@ Now add the controls. The `lm()` formula extends naturally to multiple predictor
 model1 <- lm(dem2p_percent ~ mortality_risk_25_45 + wage_growth +
                college_grad_percent + hispanic_percent +
                white_percent + Black_percent,
-             data = counties)
+             data = counties_model)
 summary(model1)
 ```
 
@@ -197,14 +198,14 @@ The key interpretive rule is the same as in simple regression: the slope gives t
 
 The model includes six predictors, but the interpretation below focuses on the three most directly tied to the hypothesis --- **wage_growth**, **mortality_risk_25_45**, and **college_grad_percent**. The racial-composition variables serve primarily as controls; their coefficients follow the same interpretive logic but are not the focus of this example.
 
-That qualifier matters more than it might seem. Without controls, the simple regression of the incumbent party's vote share on **wage_growth** alone yields a larger slope. In this model it is smaller, and the reason is worth spelling out. Counties with higher wage growth also tend to have more college graduates and lower mortality risk, and those characteristics predict the vote on their own. The bivariate slope had no way to separate them, so it credited wage growth with all of it. Adding the controls compares counties that are alike on education and health, which gives the association between wage growth and vote share among counties alike on those measured characteristics. Find the slope on **wage_growth** and see for yourself what controlling for the other variables does to it.
+That qualifier matters more than it might seem. The simple regression of the incumbent party's percentage of the vote on **wage_growth** alone gave a slope of 0.454. In this model the slope is smaller, because the simple slope also reflected differences in education, health and racial composition that go along with wage growth and are related to the vote. The coefficient on wage growth now describes how the predicted vote changes as wage growth increases while education, health and racial composition stay the same. The change in the slope does not by itself show that these variables are confounders, since adding a mediator would change the slope too. We treat them as confounders because of what we expect about how they are related to wage growth and the vote. Find the slope on **wage_growth** and see for yourself what controlling for the other variables does to it.
 
 **Apply 3: Interpret the slope on wage_growth**
 
 ```{r quiz-interpret-wagegrowth, echo=FALSE}
 question("Look at the slope on **wage_growth** in your output. Which statement correctly gives its value and what it means?",
   correct = "Right: holding all other variables constant, a one-percentage-point increase in wage growth predicts a 0.314-percentage-point increase in Clinton's percent of the two-party vote.",
-  answer("The slope is 0.314; among counties alike on the other predictors, a one-percentage-point increase in wage growth predicts about a 0.31-point rise in Clinton's two-party vote percent",
+  answer("The slope is 0.314; holding the other predictors constant, a one-percentage-point increase in wage growth predicts about a 0.31-point rise in Clinton's two-party vote percent",
          correct = TRUE,
          message = "The coefficient on wage growth is smaller than it appeared without controls. Some of what looks like a wage growth association overlaps with correlated county characteristics --- education levels, racial composition, mortality risk --- that also shape the vote."),
   answer("The slope is 0.039; for every one-percentage-point increase in wage growth, Clinton's percent of the two-party vote is expected to increase by about 0.04 percentage points, controlling for other variables",
@@ -230,12 +231,12 @@ question("Which statement correctly gives the value and meaning of the slope on 
   correct = "Right: holding all other variables constant, a one-percentage-point increase in mortality risk predicts a 3.117-percentage-point decrease in Clinton's percent of the two-party vote.",
   answer("The slope is -3.117; for every one-percentage-point increase in mortality risk, Clinton's percent of the two-party vote is expected to decrease by about 3.12 percentage points, controlling for all other variables in the model",
          correct = TRUE,
-         message = "The negative sign matches the hypothesis: counties where more young adults are dying show lower support for the incumbent party, even after controlling for wage growth, education, and racial composition."),
-  answer("The slope is -3.117; for every one-percentage-point increase in Clinton's percent of the two-party vote, mortality risk is expected to decrease by about 3.12 percentage points, controlling for all other variables",
+         message = "Counties where more young adults are dying gave Clinton a smaller percentage of the vote, holding wage growth, education, and racial composition constant."),
+  answer("The slope is -3.117; for every one-percentage-point increase in Clinton's percent of the two-party vote, mortality risk is expected to decrease by about 3.12 percentage points, controlling for all other variables in the model",
          message = "This reverses the outcome and predictor variables. The slope tells us the expected change in **dem2p_percent** for a change in **mortality_risk_25_45**, not the reverse."),
   answer("The slope is -3.117; this is the expected percent of the two-party vote for Hillary Clinton in a county with zero mortality risk, holding all other variables constant",
          message = "That would be the intercept's job, not the slope's. The slope gives the expected change in the outcome for a one-unit change in the predictor, not the expected level of the outcome at any particular value."),
-  answer("The slope is 0.302; for every one-percentage-point increase in mortality risk, Clinton's percent of the two-party vote is expected to decrease by about 0.30 percentage points, controlling for all other variables",
+  answer("The slope is 0.302; for every one-percentage-point increase in mortality risk, Clinton's percent of the two-party vote is expected to decrease by about 0.30 percentage points, controlling for all other variables in the model",
          message = "0.302 is the standard error of the slope, not the slope itself. The Estimate column gives the slope; the Std. Error column measures the uncertainty around that estimate."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
@@ -254,10 +255,10 @@ question("Which statement correctly gives the value and meaning of the slope on 
   correct = "Right. Holding all other variables constant, a one-percentage-point increase in the county's college graduation rate predicts a 0.646-percentage-point increase in Clinton's two-party vote.",
   answer("The slope is 0.646; for every one-percentage-point increase in the county's college graduation rate, Clinton's percent of the two-party vote is expected to increase by about 0.65 percentage points, controlling for all other variables in the model",
          correct = TRUE,
-         message = "Each partial slope tells you the expected change in the outcome for a one-unit increase in that variable, holding everything else constant. With a positive slope, counties with higher college graduation rates gave Clinton a higher share of the two-party vote, controlling for mortality risk, wage growth, and racial composition."),
-  answer("The slope is 0.646; for every one-percentage-point increase in Clinton's percent of the two-party vote, the county's college graduation rate is expected to increase by about 0.65 percentage points, controlling for all other variables",
+         message = "Each partial slope tells you the expected change in the outcome for a one-unit increase in that variable, holding everything else constant. With a positive slope, counties with higher college graduation rates gave Clinton a higher percentage of the two-party vote, controlling for mortality risk, wage growth, and racial composition."),
+  answer("The slope is 0.646; for every one-percentage-point increase in Clinton's percent of the two-party vote, the county's college graduation rate is expected to increase by about 0.65 percentage points, controlling for all other variables in the model",
          message = "This reverses the outcome and predictor variables. The slope tells us the expected change in **dem2p_percent** for a change in **college_grad_percent**, not the reverse."),
-  answer("The slope is 24.517; for every one-percentage-point increase in the county's college graduation rate, Clinton's percent of the two-party vote is expected to increase by about 24.5 percentage points, controlling for all other variables",
+  answer("The slope is 24.517; for every one-percentage-point increase in the county's college graduation rate, Clinton's percent of the two-party vote is expected to increase by about 24.5 percentage points, controlling for all other variables in the model",
          message = "24.517 is the t-statistic, not the coefficient estimate. Look at the Estimate column, not the t value column."),
   answer("The slope is 0.646; for every one-percentage-point increase in the county's college graduation rate, Clinton's percent of the two-party vote is expected to increase by about 0.65 percentage points, regardless of other county characteristics",
          message = "The 'controlling for all other variables' qualifier is essential to the interpretation of a partial slope. Omitting it implies the slope describes a marginal effect without any controls, which is what a simple regression coefficient would give --- not a multiple regression coefficient."),
@@ -267,13 +268,13 @@ question("Which statement correctly gives the value and meaning of the slope on 
 )
 ```
 
-The remaining variables --- **hispanic_percent**, **white_percent**, and **Black_percent** --- follow the same interpretive logic. Each slope gives the expected change in the outcome for a one-percentage-point increase in that group's share of the county population, holding all other variables constant.
+The remaining variables --- **hispanic_percent**, **white_percent**, and **Black_percent** --- follow the same interpretive logic. Each slope gives the expected change in the outcome for a one-percentage-point increase in that group's percentage of the county population, holding all other variables constant.
 
-### How Large Are the Effects?
+### How Large Are the Estimated Relationships?
 
 Reading a slope tells you the expected change in the outcome for a one-unit increase in that predictor. But whether that difference is large or small in practice depends on the scale of the variable --- specifically, what a one-unit difference actually represents relative to the variation we observe in the data. A slope of 0.314 could be enormous or trivial depending on whether typical variation in that variable spans 1 unit or 100 units.
 
-A slope is commonly called the [effect]{.important-text} of its predictor --- the expected change in the outcome for a one-unit increase in that predictor, holding the others constant. As with *predictor* and *predicts*, the word is used in this statistical sense and does not by itself say that one variable causes the other. The standard deviation is a natural anchor for gauging the size of an effect: it gives a common benchmark for comparing slopes measured on very different scales. A one-standard-deviation difference is a substantial one without being extreme. For any increase of size $c$, the predicted change in the outcome is $c \times \hat{\beta}$ --- the same multiplication Tutorial 14 uses to compute predicted values. This gives you a general recipe to follow whenever you want to assess the practical significance of regression coefficients: calculate the standard deviation of each predictor, choose $c$ as one standard deviation (or a round number close to it), and compute $c \times \hat{\beta}$ for each variable. Run the code below to get the standard deviations of the three focal variables.
+A slope is commonly called the [effect]{.important-text} of its predictor --- the expected change in the outcome for a one-unit increase in that predictor, holding the others constant. As with *predictor* and *predicts*, the word is used in this statistical sense and does not by itself say that one variable causes the other. The standard deviation is a natural anchor for gauging the size of an effect: it gives a common benchmark for comparing slopes measured on very different scales. A one-standard-deviation difference is a substantial one without being extreme. For any increase of size $c$, the predicted change in the outcome is $c \times \hat{\beta}$ --- the same multiplication used to compute predicted values. This gives you a general recipe to follow whenever you want to assess the practical significance of regression coefficients: calculate the standard deviation of each predictor, choose $c$ as one standard deviation (or a round number close to it), and compute $c \times \hat{\beta}$ for each variable. Run the code below to get the standard deviations of the three focal variables.
 
 **Run and observe 6: Standard deviations of the three focal variables**
 
@@ -283,7 +284,7 @@ sd(counties$mortality_risk_25_45, na.rm = TRUE)
 sd(counties$college_grad_percent, na.rm = TRUE)
 ```
 
-The output shows standard deviations of about 4.7, 0.9, and 9.1 percentage points respectively. For **wage_growth**, one standard deviation is about 4.7 percentage points. With a slope of 0.314, the predicted change in the incumbent party's vote share for a one-standard-deviation increase in wage growth is 4.7 × 0.314 = 1.48 percentage points --- a modest association. Now apply the same recipe to the other two variables.
+The output shows standard deviations of about 4.7, 0.9, and 9.1 percentage points respectively. For **wage_growth**, one standard deviation is about 4.7 percentage points. With a slope of 0.314, the predicted change in the incumbent party's percentage of the vote for a one-standard-deviation increase in wage growth is 4.7 × 0.314 = 1.48 percentage points --- a modest association. Now apply the same recipe to the other two variables.
 
 **Apply 7: Scale the mortality risk slope to one standard deviation**
 
@@ -329,11 +330,11 @@ question("What change in Clinton's percent of the two-party vote does the model 
 )
 ```
 
-Comparing across all three: a one-standard-deviation increase in college attainment predicts about four times the change in the incumbent party's vote share produced by a one-standard-deviation increase in wage growth, and about twice the change produced by a one-standard-deviation increase in mortality risk. Of the three focal predictors, a one-standard-deviation difference in education corresponds to the largest predicted change in Clinton's vote --- a comparison that is only possible once each coefficient is scaled to a comparable unit of variation.
+Comparing across all three: a one-standard-deviation increase in college attainment predicts about four times the change in the incumbent party's percentage of the vote produced by a one-standard-deviation increase in wage growth, and about twice the change produced by a one-standard-deviation increase in mortality risk. Of the three focal predictors, a one-standard-deviation difference in education corresponds to the largest predicted change in Clinton's vote --- a comparison that is only possible once each coefficient is scaled to a comparable unit of variation.
 
 ### Conduct Hypothesis Tests
 
-The coefficients tell us the direction and size of each estimated association; hypothesis tests tell us whether those associations are statistically distinguishable from zero in the population. For each coefficient, we test $H_0: \beta = 0$ (the variable has no association with the outcome in the population, holding all other variables constant) against $H_A: \beta \ne 0$. The 1.96 shortcut from Tutorial 14 applies here: with over 3,100 counties the approximation is exact to two decimals, so a t-statistic beyond about 1.96 in absolute value corresponds to a p-value below .05. The model output is reproduced here so you do not need to scroll back.
+The coefficients tell us the direction and size of each estimated association; hypothesis tests tell us whether those associations are statistically distinguishable from zero. For each coefficient, we test $H_0: \beta = 0$ (the true slope is zero: the variable has no association with the outcome, holding all other variables constant) against $H_A: \beta \ne 0$. The 1.96 shortcut applies here: with over 3,100 counties the approximation is exact to two decimals, so a t-statistic beyond about 1.96 in absolute value corresponds to a p-value below .05. The model output is reproduced here so you do not need to scroll back.
 
 ```{r model1-output-reference-tests, echo=FALSE, comment=NA}
 summary(model1)
@@ -353,7 +354,7 @@ question("Which statements are true? Select all that apply.",
          correct = TRUE,
          message = "The t-statistic and p-value always agree for the same two-tailed test, since both are built from the same estimate and standard error."),
   answer("The significant result proves that wage growth caused counties to shift toward Clinton in 2016",
-         message = "A significant coefficient tells us the relationship would be unlikely if the population slope were zero. It does not establish causation --- counties with higher wage growth may also differ in other unmeasured ways that drive the vote."),
+         message = "A significant coefficient tells us the relationship would be unlikely if the true slope were zero. It does not establish causation --- counties with higher wage growth may also differ in other unmeasured ways that drive the vote."),
   answer("A p-value below .05 means there is less than a 5% probability that the null hypothesis is true",
          message = "The p-value gives the probability of observing a result this extreme *if the null were true*, not the probability that the null is true. A small p-value means the data would be surprising under the null --- not that the null is probably false."),
   allow_retry = TRUE,
@@ -393,13 +394,13 @@ question("What can you conclude from the hypothesis test on **college_grad_perce
   correct = "Right: a large t-statistic and a very small p-value lead to rejecting the null hypothesis.",
   answer("The p-value is far below .05, so we reject the null of no relationship, controlling for the other predictors",
          correct = TRUE,
-         message = "With over 3,100 counties, the estimate is a precise one, and the coefficient implies a substantial difference in predicted vote share across the observed range of college attainment."),
+         message = "With over 3,100 counties, the estimate is a precise one, and the coefficient implies a substantial difference in the predicted percentage of the vote across the observed range of college attainment."),
   answer("We fail to reject the null hypothesis because the **college_grad_percent** coefficient is smaller than 1",
          message = "The size of the coefficient alone does not determine statistical significance. What matters is the coefficient relative to its standard error --- a small coefficient with a tiny standard error can be highly significant."),
   answer("The p-value is far below .05, but the t-statistic points the other way, so the two tests disagree and we cannot draw a conclusion",
          message = "The t-statistic and p-value cannot disagree. They are two expressions of the same test, built from the same estimate and the same standard error, so they always point to the same conclusion."),
   answer("We reject the null hypothesis, which proves that higher college attainment caused counties to vote for Clinton",
-         message = "Rejecting the null tells us the relationship would be unlikely if the population slope were zero. It does not establish causation --- counties with more college-educated residents may differ in many other ways that also shape the vote."),
+         message = "Rejecting the null tells us the relationship would be unlikely if the true slope were zero. It does not establish causation --- counties with more college-educated residents may differ in many other ways that also shape the vote."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
   try_again = "Find the p-value for **college_grad_percent** and apply the decision rule: if p < .05, reject the null."
@@ -408,7 +409,7 @@ question("What can you conclude from the hypothesis test on **college_grad_perce
 
 ### Assess Model Fit
 
-The individual coefficients tell us about each predictor's partial relationship with the outcome. But how much of the county-to-county variation in Clinton's vote does this six-variable model actually account for --- and how does that compare to the near-zero fit we saw in Tutorial 14 with wage growth alone? The model output is reproduced here so you do not need to scroll back.
+The individual coefficients tell us about each predictor's partial relationship with the outcome. But how much of the county-to-county variation in Clinton's vote does this six-variable model actually account for --- and how does that compare to the near-zero fit of the simple regression with wage growth alone? The model output is reproduced here so you do not need to scroll back.
 
 ```{r model1-output-reference, echo=FALSE, comment=NA}
 summary(model1)
@@ -416,13 +417,13 @@ summary(model1)
 
 The model output reports two versions of $R^2$. The [Multiple R-squared]{.important-text} $(R^2)$ has the cleanest interpretation: it is the proportion of the variation in the outcome that the model explains, expressed as a percentage. An $R^2$ of 0.607 means the model explains about 60.7% of the county-to-county variation in Clinton's two-party vote --- the remaining 39.3% is variation the model does not capture.
 
-The [Adjusted R-squared]{.important-text} is a corrected version that penalizes for the number of predictors. Every variable you add to a regression model, even a useless one, will mechanically increase the Multiple $R^2$ at least a tiny bit, just because the model has more flexibility to fit the data. Fitting quirks of these particular data rather than a real relationship is called [overfitting]{.important-text}, and the Adjusted $R^2$ is one guard against it. It subtracts a penalty that grows with the number of predictors, so an added variable raises the Adjusted $R^2$ only when it improves fit by more than the penalty costs. In this model the two values are nearly identical --- 0.607 and 0.606 --- because with over 3,100 counties and only six predictors, the penalty is tiny.
+The [Adjusted R-squared]{.important-text} is a corrected version that penalizes for the number of predictors. Adding a variable to a regression model, even a useless one, can never lower the Multiple $R^2$, and in practice it almost always raises it a little, because the model has more flexibility to fit the data. Fitting quirks of these particular data rather than a real relationship is called [overfitting]{.important-text}, and the Adjusted $R^2$ is one guard against it. It subtracts a penalty that grows with the number of predictors, so an added variable raises the Adjusted $R^2$ only when it improves fit by more than the penalty. In this model the two values are nearly identical --- 0.607 and 0.606 --- because with over 3,100 counties and only six predictors, the penalty is tiny.
 
 For describing how well a model fits, use the Multiple $R^2$ --- it gives the clean "percentage of variation explained" interpretation. Reserve the Adjusted $R^2$ for one specific purpose: comparing models that differ in the number of predictors, where the Multiple $R^2$ would mechanically favor the model with more variables regardless of whether they are genuinely useful.
 
-You have already seen the comparison this affects. In Run and observe 1 you estimated `model_simple`, with wage growth as the only predictor, and its Multiple $R^2$ was 0.017. This model has six predictors and a Multiple $R^2$ of 0.607. Because the two differ in the number of predictors, the Adjusted $R^2$ is the fairer comparison: 0.017 against 0.606. One condition on any such comparison: the models must be fitted to the same outcome and the same cases, since a different set of dropped observations would change both figures for reasons that have nothing to do with the predictors. Here they nearly are: `model_simple` is fitted to the 3,110 counties with a recorded wage growth, and this model to 3,108, because two more counties are missing a value on one of the controls. A difference of two counties in three thousand cannot move either figure, so the comparison stands. Both tell the same story, since the added variables are doing real work --- but had they been useless, the Multiple $R^2$ would still have risen while the Adjusted $R^2$ would not.
+You have already seen the comparison this affects. The simple regression, `model_simple`, has wage growth as its only predictor, and its Multiple $R^2$ was 0.017. This model has six predictors and a Multiple $R^2$ of 0.607. Because the two differ in the number of predictors, the Adjusted $R^2$ is the fairer comparison: 0.017 against 0.606. The comparison is fair because both models are fitted to the same outcome and the same 3,108 counties. Had `model_simple` also used the two counties that have a recorded wage growth but lack a value on one of the controls, its figures could differ for reasons that have nothing to do with the predictors. Both statistics tell the same story here --- but had the added variables explained nothing, the Multiple $R^2$ could not have fallen, while the Adjusted $R^2$ would have.
 
-The [residual standard error]{.important-text} complements $R^2$ by giving the estimated standard deviation of the residuals --- the typical distance between observed outcomes and the fitted regression line. Under roughly normal errors, about two-thirds of cases have an observed value within one residual standard error of their fitted value.
+The [residual standard error]{.important-text} complements $R^2$ by giving the estimated standard deviation of the residuals --- the typical distance between observed outcomes and the fitted regression line. In most data sets, about two-thirds of cases have an observed value within one residual standard error of their fitted value.
 
 **Apply 12: Assess the fit of the model**
 
@@ -433,9 +434,9 @@ question("Which statement correctly describes what the model fit statistics tell
   correct = "Right. The Multiple R-squared gives the percentage of variation explained, and the residual standard error gives the estimated standard deviation of the residuals.",
   answer("The Multiple R-squared of 0.6066 means the model explains about 60.7% of the variation, and the residual standard error of 10.13 is the typical miss",
          correct = TRUE,
-         message = "Under roughly normal errors, about two-thirds of counties fall within about 10.13 percentage points of their predicted value. Compare this to the simple regression of Clinton's vote on wage growth alone, which explained only about 1.7% of the variation. Adding the other county characteristics dramatically improves the model's fit."),
+         message = "About two-thirds of counties fall within about 10.13 percentage points of their predicted value. Compare this to the simple regression of Clinton's vote on wage growth alone, which explained only about 1.7% of the variation. Adding the other county characteristics dramatically improves the model's fit."),
   answer("The model explains about 60.66% of the county-to-county variation in Clinton's two-party vote, and the model's predictions are off by exactly 10.13 percentage points for every county",
-         message = "The residual standard error is not a fixed error for every prediction. It is the standard deviation of the residuals --- under roughly normal errors, it tells us that about two-thirds of predictions are within about 10 points, not all of them."),
+         message = "The residual standard error is not a fixed error for every prediction. It is the standard deviation of the residuals --- in these data about two-thirds of predictions are within about 10 points, not all of them."),
   answer("The Adjusted R-squared of 0.6058 tells us the model explains about 60.58% of the variation in Clinton's two-party vote",
          message = "The Adjusted R-squared penalizes for the number of predictors and does not have the clean 'percentage of variation explained' interpretation. For that, use the Multiple R-squared of 0.6066."),
   answer("The Multiple R-squared of 0.6066 tells us that wage growth alone explains about 60.66% of the variation in Clinton's two-party vote",
@@ -448,10 +449,10 @@ question("Which statement correctly describes what the model fit statistics tell
 
 ### What We Learned About Economic Growth and the Incumbent Party's Vote
 
-So do voters reward the incumbent party for economic growth once we account for the other county characteristics in the model? Yes --- but the full picture is more nuanced than the simple regression suggested.
+So do voters reward the incumbent party for economic growth once we account for the other county characteristics in the model? The data are consistent with that idea, but the relationship is smaller than the simple regression suggested.
 
 ::: {.research-example}
-Wage growth has a statistically significant positive relationship with the Democratic share of the two-party vote: counties where wages grew faster gave the incumbent party more of the vote, consistent with retrospective voting theory. The relationship is smaller than simple regression suggested --- controlling for education, racial composition and mortality risk, the slope shrank from 0.456 to 0.314, so part of the bivariate association overlapped with those county characteristics. Scaled to one-standard-deviation differences, college attainment has the largest estimated association at about 6.5 percentage points, against about 2.8 for mortality risk and 1.5 for wage growth. The model accounts for about 60.7% of the county-to-county variation, with a residual standard error of 10.13 percentage points. Together these suggest that long-run demographic and educational characteristics are at least as strongly associated with 2016 county voting as recent economic conditions are.
+Wage growth has a statistically significant positive relationship with the Democratic percentage of the two-party vote: counties where wages grew faster gave the incumbent party more of the vote, consistent with retrospective voting theory. The relationship is smaller than simple regression suggested --- controlling for education, racial composition and mortality risk, the slope shrank from 0.454 to 0.314, so part of the bivariate association overlapped with those county characteristics. Scaled to one-standard-deviation differences, college attainment has the largest estimated association at about 6.5 percentage points, against about 2.8 for mortality risk and 1.5 for wage growth. The model accounts for about 60.7% of the county-to-county variation, with a residual standard error of 10.13 percentage points. Together these suggest that long-run demographic and educational characteristics are at least as strongly associated with 2016 county voting as recent economic conditions are.
 :::
 
 ## Is Democracy Associated with Control of Corruption?
@@ -461,6 +462,8 @@ Let's consider a second example using a different unit of analysis: countries. I
 ::: {.hypothesis}
 In a comparison of [countries], those with [higher levels of democratic governance] will tend to have [stronger control of corruption] than will those with [lower levels of democratic governance], after controlling for economic development and women's representation in the legislature.
 :::
+
+Economic development and women's representation are potential confounders: wealthier countries tend to be both more democratic and less corrupt, and countries with more women in the legislature tend to have less corruption. Democracy may also help produce development and open politics to women, in which case these variables might also be mediators. A model with them and a model without them would answer different questions, and this example asks one of them: among countries at similar levels of development and with similar percentages of women in the legislature, do more democratic countries control corruption better? Holding development and women's representation constant is how the model makes that comparison.
 
 The data frame **qog** contains country-level data from multiple sources, drawn from the January 2020 cross-section of the Quality of Government Basic Dataset. Variables in that cross-section take their most recent available observation as of that release, so they are not all measured in the same year. Of the 194 countries, **wdi_fertility** is missing for 9, **wbgi_cce** for 2, **ipu_l_sw** for 1, and **fh_ipolity2** for none. The outcome variable is **wbgi_cce**, the World Bank's control of corruption score --- it runs from about -2.5 to 2.5, where higher values indicate better control of corruption. The predictors are:
 
@@ -487,7 +490,7 @@ But you should always check, and you should think about whether the default serv
 To do this, we need to tell `lm()` to use Democracy as the reference category for this model only. Instead of writing just `democ_f` in the formula, we write `relevel(democ_f, ref = "Democracy")` in its place. The `relevel()` function takes two arguments: the factor variable and `ref =` naming the new reference category. The change is temporary --- it applies only to this model and does not permanently alter the variable.
 
 ::: {.caution}
-**This model's output will look different from the ones you have seen.** R builds the name of each coefficient row by gluing the variable name to the category name, so **democ_f** plus Partial Democracy becomes `democ_fPartial Democracy`. Wrapping a `relevel()` call around the variable makes it longer still: `relevel(democ_f, ref = "Democracy")Partial Democracy`. Names that wide leave no room for four columns of numbers, so `summary()` splits the coefficients table into two blocks --- `Estimate` and `Std. Error` first, then `t value` and `Pr(>|t|)` below, with the row names repeated in each. Nothing is wrong when that happens. Find the row you want in the first block for the estimate and its standard error, then find the same row name in the second block for the test statistic and p-value. The model in Practice 15 uses **democ_f** directly, with no `relevel()` call, so its names are short and its table prints in the usual single block.
+**This model's output will look different from the ones you have seen.** R builds the name of each coefficient row by gluing the variable name to the category name, so **democ_f** plus Partial Democracy becomes `democ_fPartial Democracy`. Wrapping a `relevel()` call around the variable makes it longer still: `relevel(democ_f, ref = "Democracy")Partial Democracy`. Names that wide leave no room for four columns of numbers, so `summary()` splits the coefficients table into two blocks --- `Estimate` and `Std. Error` first, then `t value` and `Pr(>|t|)` below, with the row names repeated in each. Nothing is wrong when that happens. Find the row you want in the first block for the estimate and its standard error, then find the same row name in the second block for the test statistic and p-value. The model you estimate next uses **democ_f** directly, with no `relevel()` call, so its names are short and its table prints in the usual single block.
 :::
 
 **Run and observe 14: Estimate the corruption model with Democracy as the reference category**
@@ -517,7 +520,7 @@ summary(model_gov)
 ```{r exercise-multipleregression-governance-hint-1}
 # Hint 1 of 2
 # Look back at the hypothesis. Which variable is the outcome?
-# Which variables do we think drive it? In a regression formula,
+# Which variables does it say are related to it? In a regression formula,
 # the outcome goes on the left of ~ and the predictors go on the
 # right, separated by +.
 ```
@@ -644,9 +647,9 @@ The non-significant partial democracy finding is substantively important. It sug
 
 One caution about the partial democracy estimate. Only 20 countries fall in that category, against 47 autocracies and 127 democracies, and small groups produce imprecise estimates --- the standard error on that coefficient is wide enough that a moderate difference would be hard to distinguish from zero. "Not statistically distinguishable" is not the same as "identical," and with 20 cases the distinction matters.
 
-### How Large Are the Effects?
+### How Large Are the Estimated Relationships?
 
-The same recipe from Example 1 applies to the two continuous variables. Run the code below to get their standard deviations.
+The same recipe used for the county model applies to the two continuous variables. Run the code below to get their standard deviations.
 
 **Run and observe 17: Standard deviations of the continuous predictors**
 
@@ -708,7 +711,7 @@ Find the Multiple R-squared and residual standard error at the foot of your outp
 
 ```{r quiz-modelfit-governance, echo=FALSE}
 question("Which statement correctly describes what the model fit statistics tell us?",
-  correct = "Right. The model explains a meaningful share of the variation in control of corruption, and the residual standard error is large relative to the scale of the outcome.",
+  correct = "Right. The model explains a meaningful proportion of the variation in control of corruption, and the residual standard error is large relative to the scale of the outcome.",
   answer("The Multiple R-squared of 0.437 means the model explains about 43.7% of the variation in control of corruption across the 185 countries with complete data",
          correct = TRUE,
          message = "That is respectable explanatory power for a three-variable model, and it rests on 185 of the 194 countries --- almost the full set, so these results are not confined to a narrow subsample. But note the scale: the outcome's own standard deviation is about 1.0, so a typical miss of 0.76 is large. Most of what separates countries on corruption is not captured here."),
@@ -734,11 +737,11 @@ The most important finding is not the significant full democracy coefficient ---
 
 ## Why Do Some Countries Elect More Women Than Others?
 
-As of August 2026, the share of seats held by women in a national legislature ran from zero to nearly 64 percent. Explaining that spread is one of the most studied questions in comparative politics, and the leading answer is institutional.
+As of August 2026, the percentage of seats held by women in a national legislature ran from zero to nearly 64 percent. Explaining that spread is one of the most studied questions in comparative politics, and the leading answer is institutional.
 
 Electoral rules shape what parties can do. A proportional system lets a party balance its list, putting women in winnable positions without displacing anyone in particular. A plurality system asks the same party to nominate a woman in a particular district against a particular opponent, so identical party pressure yields fewer women. If that account is right, countries using proportional representation should elect more women than countries using plurality rules.
 
-Two other things plausibly matter, and the model includes them as controls so that the comparison between electoral systems is not partly measuring them instead. An electoral gender quota is a deliberate intervention that changes what parties must do rather than what they are inclined to do. And representation accumulates over time, as parties build recruitment pipelines, women gain political experience, and voters grow accustomed to women as candidates --- so a parliament that has seated women for a century starts from a different place than one that seated its first in 2010.
+Two other features of a country also shape how many women it elects. An electoral gender quota is a deliberate intervention that changes what parties must do rather than what they are inclined to do. And representation accumulates over time, as parties build recruitment pipelines, women gain political experience, and voters grow accustomed to women as candidates --- so a parliament that has seated women for a century starts from a different place than one that seated its first in 2010. Quotas are far more common under proportional rules than under plurality rules, so a simple comparison of electoral systems would partly compare quota adoption as well. That raises a question worth asking on its own terms: are the rules for turning votes into seats associated with women's representation apart from quotas and history? If the difference between electoral systems disappears once quota status and parliamentary history are held constant, the rules add little to what quotas and history already account for; if it remains, the rules are associated with women's representation beyond them.
 
 ::: {.hypothesis}
 In a comparison of [countries], those [using proportional electoral systems] will tend to have [a higher percentage of women in the national legislature] than will those [using plurality electoral systems], controlling for electoral gender quotas and how long women have served in that parliament.
@@ -754,9 +757,9 @@ The outcome is **women_percent**, the percentage of current members who are wome
 
 ### Prepare the Variables
 
-Neither **electoral_system** nor **gender_quota** arrives as a factor, which is deliberate: you will build both, and choose the reference category yourself.
+Neither **electoral_system** nor **gender_quota** arrives as a factor, which is deliberate: you will build both, and choose the reference category yourself. `factor()` keeps a missing value missing, so the 15 countries with no recorded electoral system and the one with no recorded quota stay missing in the new variables. Together with the 8 countries missing **women_percent**, they drop out of the regression, which uses the 173 countries with a recorded value on every variable in the model.
 
-That choice matters here in a way it did not in Example 2. Left to itself, R would order the electoral-system categories alphabetically and take **mixed_system** as the baseline, so every coefficient would report a comparison against mixed systems --- the category on which the hypothesis is least specific. Setting **plurality_majority** first makes the coefficients answer the question we asked.
+That choice matters here in a way it did not in the corruption model. Left to itself, R would order the electoral-system categories alphabetically and take **mixed_system** as the baseline, so every coefficient would report a comparison against mixed systems --- the category on which the hypothesis is least specific. Setting **plurality_majority** first makes the coefficients answer the question we asked.
 
 The history variable needs one further step. Running from 5 to 119, a value of zero would describe a country whose first woman entered parliament in 2026. No country is like that, and an intercept describing one is not worth reading. [Centering]{.important-text} a predictor --- subtracting its mean from every value --- moves zero to the middle of the data, so the intercept describes a typical country instead of an impossible one. The mean is 60.3 years, so a centered value of zero means a parliament that seated its first woman around 1966. Negative values are parliaments that seated their first woman more recently, positive values are ones that did so earlier --- the range runs from about -55, a first woman in 2021, to about +59, a first woman in 1907.
 
@@ -764,7 +767,7 @@ Centering changes nothing about a slope or about model fit. It changes only what
 
 **Apply 21: Build the two factors and center the history variable**
 
-Tutorial 14 builds a factor with `factor()` and a `labels` argument, which names the categories but leaves R to order them. Here the order matters, so `factor()` takes a second argument: `levels`, a vector of the values **as they appear in the data**, in the order you want them. The first one becomes the reference category. `labels` then supplies the printed names, in that same order.
+A factor built with `factor()` and only a `labels` argument names the categories but leaves R to order them. Here the order matters, so `factor()` takes a second argument: `levels`, a vector of the values **as they appear in the data**, in the order you want them. The first one becomes the reference category. `labels` then supplies the printed names, in that same order.
 
 **Example code:**
 
@@ -828,7 +831,7 @@ grade_this({
   if (!grepl("ipu\\$quota_f\\s*(<-|=)\\s*factor\\s*\\(\\s*(x\\s*=\\s*)?ipu\\$gender_quota\\b", code_no_comments)) {
     fail("Build and assign in one step: `ipu$quota_f` on the left, `factor()` applied to `ipu$gender_quota` on the right.")
   }
-  if (!grepl("ipu\\$years_c\\s*(<-|=)\\s*ipu\\$years_since_first_woman\\s*-", code_no_comments)) {
+  if (!grepl("ipu\\$years_c\\s*(<-|=)\\s*\\(?\\s*ipu\\$years_since_first_woman\\s*-", code_no_comments)) {
     fail("Build and assign in one step: `ipu$years_c` on the left, and `ipu$years_since_first_woman` minus its mean on the right.")
   }
   if (!grepl("levels\\s*=", code_no_comments)) {
@@ -862,13 +865,13 @@ grade_this({
     fail("`ipu$years_c` is not **years_since_first_woman** centered at its own mean.")
   }
 
-  pass("Correct. Plurality/Majority is the reference category, each label sits on the right category, and **years_c** is centered at its mean of 60.3 years. The next exercise checks all three so you can see it for yourself.")
+  pass("Correct. Plurality/Majority is the reference category, each label sits on the right category, and **years_c** is centered at its mean of 60.3 years.")
 })
 ```
 
 **Run and observe 22: Check the three variables**
 
-Getting `levels` and `labels` out of step attaches the right names to the wrong categories, and nothing about the output announces the mistake. `table(original, new_factor)` cross-tabulates the two and shows which original value became which label --- a simpler function than the `CrossTable()` you used in Tutorial 7, and the right tool when all you need is the mapping.
+Getting `levels` and `labels` out of step attaches the right names to the wrong categories, and nothing about the output announces the mistake. `table(original, new_factor)` cross-tabulates the two and shows which original value became which label --- a simpler function than `CrossTable()`, and the right tool when all you need is the mapping.
 
 Run the three checks below and read the output against what follows.
 
@@ -907,7 +910,7 @@ Write the code from scratch to regress **women_percent** on **quota_f**, **elect
 
 ```{r exercise-multipleregression-ipu-hint-2}
 # Hint 2 of 2
-# The structure is the same as Examples 1 and 2: lm() with a
+# The structure is the same as the two earlier models: lm() with a
 # formula and a data argument, assigned to a named object, then
 # passed to summary(). Use the factors and the centered variable
 # you just built, not the originals.
@@ -927,7 +930,7 @@ grade_this({
     fail("Assign your model to an object called **model4**.")
   }
   if (!grepl("women_percent\\s*~", code_no_comments)) {
-    fail("The outcome variable should be **women_percent** --- women's share of seats is what we are trying to explain.")
+    fail("The outcome variable should be **women_percent** --- the percentage of seats held by women is what we are trying to explain.")
   }
   if (!grepl("electoral_f", code_no_comments)) {
     fail("Include **electoral_f** as a predictor, not **electoral_system** --- the model needs the factor with the reference category you set.")
@@ -1001,11 +1004,11 @@ question("Which statements about the estimated coefficients are correct? Select 
 )
 ```
 
-### How Large Are the Effects?
+### How Large Are the Estimated Relationships?
 
 By now the two cases are familiar. The three institutional coefficients are categorical, so each already gives the whole difference between that category and the reference. **years_since_first_woman** is continuous, so it needs an increment: one standard deviation is 24.3 years --- roughly the gap between a parliament that first seated a woman in 1966 and one that did so in 1942 --- and 24.3 × 0.094 = 2.28 points.
 
-Put on those contrasts, the institutional rules are associated with substantially larger differences in representation than a one-standard-deviation difference in parliamentary history is.
+Compared this way, the institutional rules are associated with substantially larger differences in representation than a one-standard-deviation difference in parliamentary history is.
 
 | Comparison | Difference in representation | In standard deviations of the outcome |
 |:---|---:|---:|
@@ -1014,7 +1017,7 @@ Put on those contrasts, the institutional rules are associated with substantiall
 | Mixed rather than plurality | 5.54 points | 0.43 |
 | 24.3 more years of history | 2.28 points | 0.18 |
 
-The raw coefficients would not have told you this: 7.77 and 0.094 are not comparable until each is attached to a difference worth comparing and then measured against the same yardstick.
+The raw coefficients would not have told you this: 7.77 and 0.094 are not comparable until each is multiplied by a realistic difference in its predictor and expressed in standard deviations of the outcome.
 
 ### Conduct Hypothesis Tests
 
@@ -1022,8 +1025,8 @@ The raw coefficients would not have told you this: 7.77 and 0.094 are not compar
 
 ```{r quiz-hypothesistesting-ipu, echo=FALSE}
 question("What do the p-values tell us about the hypothesis and the controls? Select all that apply.",
-  correct = "Right. The hypothesis is supported, and both controls are also distinguishable from zero.",
-  answer("The proportional-system coefficient has a p-value of .0003, so we reject the null of no difference between proportional and plurality systems --- the hypothesis is supported",
+  correct = "Right. The data provide statistically significant evidence for the hypothesis, and both controls are also distinguishable from zero.",
+  answer("The proportional-system coefficient has a p-value of .0003, so we reject the null of no difference between proportional and plurality systems --- statistically significant evidence for the hypothesis",
          correct = TRUE,
          message = "The evidence against a zero difference is strong."),
   answer("The mixed-system coefficient has a p-value of .026, so mixed systems are also distinguishable from plurality systems",
@@ -1033,7 +1036,7 @@ question("What do the p-values tell us about the hypothesis and the controls? Se
          correct = TRUE,
          message = "Controls are included to hold constant rather than to carry the focal hypotheses. Their coefficients can be tested like any other; they simply are not what this hypothesis is about."),
   answer("Because the proportional coefficient is significant, we have established that proportional representation causes countries to elect more women",
-         message = "A significant coefficient is evidence of a relationship in the population, not of causation. Countries do not adopt electoral systems at random, and the same forces that produce a proportional system may also produce a political culture more open to women candidates."),
+         message = "A significant coefficient is evidence of a relationship, not of causation. Countries do not adopt electoral systems at random, and the same forces that produce a proportional system may also produce a political culture more open to women candidates."),
   answer("The significant mixed-system coefficient means mixed and proportional systems are statistically indistinguishable from each other",
          message = "Neither coefficient compares those two categories. Both compare against plurality systems, the reference. Testing proportional against mixed would require refitting with a different reference category."),
   allow_retry = TRUE,
@@ -1055,7 +1058,7 @@ question("What do the fit statistics tell us? Select all that apply.",
   answer("The residual standard error of 10.77 means a typical country sits about 10.8 percentage points from its predicted value",
          correct = TRUE,
          message = "Against an outcome whose standard deviation is 13.0, that is a large typical miss. Electoral rules, quotas and history together leave most of the country-to-country variation unaccounted for."),
-  answer("The residual standard error is measured in percentage points, the same units as **women_percent**, rather than as a share of variation",
+  answer("The residual standard error is measured in percentage points, the same units as **women_percent**, rather than as a proportion of variation",
          correct = TRUE,
          message = "That is what makes it directly interpretable: 10.77 is a distance on the outcome's own scale, which is why it can be set against the outcome's standard deviation of 13.0 points."),
   answer("An R-squared of 0.3068 means the model is a poor one and should be rejected",
@@ -1070,12 +1073,12 @@ question("What do the fit statistics tell us? Select all that apply.",
 
 ### What We Learned About Electoral Systems and Women's Representation
 
-So do proportional systems elect more women? In these data, yes --- by about 7.8 percentage points over plurality systems, among countries with the same quota status and the same length of women's parliamentary history.
+So do proportional systems elect more women? The data provide statistically significant evidence that they do: proportional systems are estimated to seat about 7.8 percentage points more women than plurality systems, holding quota status and the length of women's parliamentary history constant.
 
 Take a moment before reading this summary to think about what you found. Which predictor mattered most once each was put on a common footing?
 
 ::: {.research-example}
-The institutional account holds up. Proportional systems are estimated to seat about 7.8 percentage points more women than plurality systems, mixed systems about 5.5 points more, and both differences are statistically distinguishable from zero. Scaled by the outcome's own spread, the electoral-system and quota differences are each worth around half a standard deviation, while a typical difference in history is worth about a fifth of one --- so the rules under which a country elects its legislature are associated with substantially larger differences than how long women have been serving in it. What the model cannot do is establish that the rules are the cause. Countries do not adopt electoral systems at random, and whatever produced a proportional system in a given country may also have produced a politics more open to women candidates. The model tells us the difference is there, is sizable, and is not explained away by quotas or by history.
+The data are consistent with the institutional account. Proportional systems are estimated to seat about 7.8 percentage points more women than plurality systems, mixed systems about 5.5 points more, and both differences are statistically distinguishable from zero. Scaled by the outcome's own spread, the electoral-system and quota differences are each worth around half a standard deviation, while a typical difference in history is worth about a fifth of one --- so the rules under which a country elects its legislature are associated with substantially larger differences than how long women have been serving in it. What the model cannot do is establish that the rules are the cause. Countries do not adopt electoral systems at random, and whatever produced a proportional system in a given country may also have produced a politics more open to women candidates. The model shows a sizable difference that remains when quotas and history are held constant.
 :::
 
 
@@ -1085,7 +1088,7 @@ The models you have estimated in this tutorial are the kind you would present in
 
 ### A Basic Table
 
-The corruption model from Example 2 is available here as **model_gov**. Let's see what `stargazer()` produces with no customization.
+The corruption model estimated earlier is available here as **model_gov**. Let's see what `stargazer()` produces with no customization.
 
 **Run and observe 27: Produce a basic regression table with `stargazer()`**
 
@@ -1138,17 +1141,18 @@ stargazer(model_gov,
 
 ```{r exercise-stargazer-governance-hint-1}
 # Hint 1 of 2
-# The three remaining labels should cover: Women in Legislature,
-# Partial Democracy, and Democracy --- in the order they appear
-# in the basic table output. Check the basic table above and
-# confirm the order before filling in the blanks.
+# Each label has to sit on the row of the coefficient it names.
+# stargazer lists the rows in the order the predictors appear in
+# the model formula, and a categorical predictor's rows follow the
+# order of its levels, after the reference category.
 ```
 
 ```{r exercise-stargazer-governance-hint-2}
 # Hint 2 of 2
-# The title and dep.var.labels are prescribed above.
-# covariate.labels needs four entries in formula order:
-# Fertility Rate is already filled in as the first.
+# Women in Legislature names ipu_l_sw; Partial Democracy and
+# Democracy name the two democ_f rows. Put them in the order of
+# the basic table, after Fertility Rate, which is filled in.
+# The title and dep.var.labels are the strings given above.
 ```
 
 ```{r exercise-stargazer-governance-check}
@@ -1171,7 +1175,7 @@ grade_this({
   labels <- c("Fertility Rate", "Women in Legislature", "Partial Democracy", "Democracy")
   for (lbl in labels[-1]) {
     if (!grepl(lbl, code_no_comments, fixed = TRUE)) {
-      fail(paste0("The label \"", lbl, "\" is missing. Use the four prescribed labels in formula order."))
+      fail(paste0("The label \"", lbl, "\" is missing. Use the four prescribed labels, in the order the rows appear in the basic table above."))
     }
   }
 
@@ -1190,7 +1194,7 @@ grade_this({
   submitted <- paste(as.character(.result), collapse = "\n")
   strip <- function(x) gsub("[^A-Za-z ]", "", x)
   if (!identical(strip(rendered), strip(submitted))) {
-    fail("The table does not match the expected one. Check that the four labels are passed to `covariate.labels` in formula order --- Fertility Rate, Women in Legislature, Partial Democracy, Democracy --- and that the title and `dep.var.labels` are the prescribed strings.")
+    fail("The table does not match the expected one. Check that the four labels are passed to `covariate.labels` in the order the rows appear in the basic table above, and that the title and `dep.var.labels` are exactly the prescribed strings.")
   }
 
   pass("Well done. Every label sits on the row its coefficient belongs to, and this is the format a reader would see in a paper or report.")
@@ -1202,43 +1206,43 @@ grade_this({
 
 The three examples showed that what you conclude about a relationship depends on what you control for, which comparison your reference category makes possible, and how you scale coefficients to judge practical importance alongside statistical significance.
 
-**Apply 29: Interpret a partial slope**
+**Apply 29: Interpret a change in a coefficient**
+
+```{r quiz-cyu-ovb, echo=FALSE}
+question("Across the 50 states, a regression of the Democratic percentage of the presidential vote on union density, the percentage of workers who belong to a union, gives a slope of 2.4. Adding manufacturing employment to the model reduces the slope on union density to 0.9. What does the change tell us?",
+  correct = "Right. A coefficient that changes when a variable is added shows that the two predictors overlap; it does not show why.",
+  answer("The relationship overlaps with manufacturing employment, but the change alone cannot show whether manufacturing employment is a confounder or a mediator",
+         correct = TRUE,
+         message = "Adding either a confounder or a mediator can change a coefficient. Which one manufacturing employment is depends on what we expect about how it is related to union density, not on the size of the change. The two slopes describe different relationships: 2.4 describes union density's whole relationship with the vote, and 0.9 describes it holding manufacturing employment constant."),
+  answer("Manufacturing employment is a confounder, since adding it to the model reduced the coefficient on union density",
+         message = "Adding a mediator could also reduce the coefficient. The change cannot tell us which kind of variable manufacturing employment is; that depends on what we expect about how it is related to union density."),
+  answer("The slope of 0.9 is the better estimate, since a model that includes a control variable always gives a more credible coefficient than a model without one",
+         message = "Neither slope is better in general. They answer different questions: 2.4 describes union density's whole relationship with the vote, and 0.9 describes it holding manufacturing employment constant. Which question matters depends on the research question."),
+  answer("Union density is unrelated to the Democratic vote, since its coefficient fell once manufacturing employment was added",
+         message = "The coefficient fell but did not reach zero. Holding manufacturing employment constant, states with higher union density are still estimated to give Democrats a larger percentage of the vote."),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "Could adding a mediator also change the coefficient on union density? What would you need to know to tell a confounder from a mediator?"
+)
+```
+
+**Apply 30: Interpret a partial slope**
 
 ```{r quiz-cyu-conditional, echo=FALSE}
 question("A researcher regresses city homicide rates on poverty rate, unemployment, and median age, and reports a poverty coefficient of 1.8. Which interpretation is correct?",
   correct = "Right. The all-else-equal qualifier and the units are both essential.",
-  answer("Among cities alike on unemployment and median age, a one-point higher poverty rate predicts 1.8 more homicides per 100,000",
+  answer("Holding unemployment and median age constant, a one-point higher poverty rate predicts 1.8 more homicides per 100,000",
          correct = TRUE,
-         message = "That is what a partial slope means: the expected difference between two cities that differ by one point on poverty but are otherwise alike on the other predictors in the model."),
+         message = "That is what a partial slope means: the expected change in the homicide rate for a one-point increase in poverty, holding the other predictors constant."),
   answer("A one-unit increase in the homicide rate predicts a 1.8-point increase in the poverty rate",
          message = "This reverses the direction. The coefficient gives the expected change in the outcome for a change in the predictor, not the other way round."),
   answer("Poverty has a larger association with homicide than unemployment does, since 1.8 is the biggest coefficient in the model",
          message = "Coefficients cannot be ranked against each other when the predictors are measured on different scales. A one-point change in poverty rate and a one-point change in unemployment are not comparable increments, so the larger number does not mean the larger association."),
-  answer("Among cities alike on the other predictors, a one-standard-deviation rise in poverty predicts a 1.8-standard-deviation rise in homicides",
+  answer("Holding the other predictors constant, a one-standard-deviation rise in poverty predicts a 1.8-standard-deviation rise in homicides",
          message = "That would be a standardized coefficient. This one is unstandardized: it is in the units the two variables are measured in, not in standard deviations."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "What does the coefficient tell you about two cities that differ by one point on poverty but are otherwise identical?"
-)
-```
-
-**Apply 30: Explain why a coefficient changes when controls are added**
-
-```{r quiz-cyu-ovb, echo=FALSE}
-question("A bivariate regression gives a slope of 2.4 on union density. Adding manufacturing employment to the model drops it to 0.9. Which conclusion is best supported?",
-  correct = "Right. A slope that shrinks under control is evidence the two predictors overlap, not evidence that either is irrelevant.",
-  answer("Part of the original association reflected differences in manufacturing employment, which is related to both union density and the outcome",
-         correct = TRUE,
-         message = "States with more manufacturing tend to have higher union density, and manufacturing is related to the outcome in its own right. The bivariate slope was partly measuring that overlap."),
-  answer("Union density does not actually matter, since its coefficient shrank",
-         message = "It shrank but did not vanish. A coefficient of 0.9 with controls is still an estimated association --- smaller than the bivariate figure, and better isolated."),
-  answer("The bivariate slope of 2.4 is the better estimate, since the controls distort the relationship",
-         message = "A control chosen for good theoretical reasons separates the relationship rather than distorting it. The bivariate slope combines union density with whatever it shares with manufacturing employment; the controlled slope describes states alike on manufacturing."),
-  answer("Manufacturing employment causes the outcome, since adding it changed the union coefficient",
-         message = "Nothing here establishes causation. The change shows the two predictors overlap in what they explain, which is a statement about the data, not about what causes what."),
-  allow_retry = TRUE,
-  random_answer_order = TRUE,
-  try_again = "Why would a slope shrink when a second variable enters the model? What must be true of that second variable?"
+  try_again = "What does the coefficient tell you about a one-point increase in poverty when the other predictors stay the same?"
 )
 ```
 
@@ -1250,11 +1254,11 @@ question("A researcher models legislative productivity on a four-category measur
   answer("Refit the model with unified Republican control as the reference, so divided government is compared with it directly",
          correct = TRUE,
          message = "Each coefficient on a categorical predictor compares one category with the reference. Neither of the two she cares about is currently the reference, so neither coefficient describes the comparison she wants."),
-  answer("Compare the two coefficients directly --- whichever is larger identifies the more productive arrangement",
+  answer("Compare the two coefficients directly --- whichever coefficient is larger identifies the more productive arrangement of party control",
          message = "Comparing the two numbers gives no test of the difference between them. Refitting with unified Republican control as the reference produces that comparison as a coefficient, with its own standard error and p-value."),
   answer("Read it from the existing output --- the two coefficients are already there",
          message = "Both coefficients are there, but both are comparisons with Unified Democratic control. Neither compares the two categories she asked about."),
-  answer("Drop unified Democratic control from the data so the remaining categories are compared with each other",
+  answer("Drop unified Democratic control from the data so that the remaining three categories are compared with each other",
          message = "Dropping the reference category removes those cases from the model entirely. The reference is not excluded from the analysis --- it is the baseline every other coefficient is measured against."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
@@ -1267,15 +1271,15 @@ question("A researcher models legislative productivity on a four-category measur
 ```{r quiz-cyu-connect, echo=FALSE}
 question("Which statement best captures what multiple regression adds compared to simple regression?",
   correct = "Right: multiple regression changes both what we estimate and how we interpret it.",
-  answer("Each coefficient describes the partial relationship between a predictor and the outcome, among cases with the same values on the other included variables",
+  answer("Each coefficient describes the partial relationship between a predictor and the outcome, holding the other included predictors constant",
          correct = TRUE,
-         message = "In Example 1, wage growth's slope shrank from 0.456 to 0.314 once we controlled for other county characteristics. In Example 2, partial democracy went from appearing significantly worse than full democracy to being indistinguishable from autocracy once we controlled for fertility and women's representation in the legislature. The 'all else equal' qualifier changes both the estimates and their interpretation."),
+         message = "In the county model, the slope on wage growth shrank from 0.454 to 0.314 once the other county characteristics were added. The 'all else equal' qualifier changes both the estimates and their interpretation."),
   answer("Adding controls necessarily brings coefficients closer to their true causal effects, since the remaining variation is unconfounded",
          message = "Controls reduce one source of confounding but do not eliminate all others. Unmeasured variables, measurement error, and other issues can still affect the estimates. Multiple regression produces partial associations, not causal effects, unless the study design supports that interpretation."),
   answer("Multiple regression separates the unique percentage of variance explained by each predictor, so the R-squared values for individual predictors sum to the model's total R-squared",
          message = "R-squared cannot be partitioned across predictors when they are correlated --- and in observational data they almost always are. The model's R-squared reflects the combined explanatory power of all predictors together, not the sum of their individual contributions."),
   answer("Multiple regression removes the controls' influence from the outcome, leaving the part only the focal predictor explains",
-         message = "The model does not strip anything out of the outcome. It estimates each coefficient as a comparison among cases alike on the other predictors --- a partial slope, not a purified outcome."),
+         message = "The model does not strip anything out of the outcome. It estimates each coefficient as a partial slope, holding the other predictors constant --- not a purified outcome."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
   try_again = "Think about what 'holding other variables constant' means for interpretation, and whether adding controls is the same as identifying causal effects."
@@ -1284,21 +1288,21 @@ question("Which statement best captures what multiple regression adds compared t
 
 ## The Takeaways
 
-[Multiple regression]{.important-text} extends simple regression to models with more than one predictor. The formula syntax extends naturally: list each predictor after the `~`, separated by `+`. The `summary()` output is identical in structure to simple regression, just with more rows in the coefficient table.
+[Multiple regression]{.important-text} extends simple regression to models with more than one predictor. The formula lists each predictor after the `~`, separated by `+`, and the `summary()` output has the same structure as in simple regression, with more rows in the coefficient table.
 
-**Preparing the variables.** A nominal predictor has to be a labeled factor before it enters a model. `factor()` builds one: its `levels` argument sets the category order and so decides the [reference category]{.important-text}, and its `labels` argument supplies the printed names, the two given in the same order. The `levels()` function then lets you inspect the result. `relevel()` changes the reference for one model without altering the variable. [Centering]{.important-text} a continuous predictor, by subtracting its mean, leaves the slopes unchanged and moves the intercept to describe a case at the average of that predictor rather than at zero on it. Center when zero lies outside the range the data cover.
+Theory and the research question decide which variables belong in a model. A [confounder]{.important-text} is a competing explanation: leaving it out produces [omitted variable bias]{.important-text}, because the included coefficient then partly reflects the omitted variable's relationship with the outcome. A [mediator]{.important-text} is part of how a relationship comes about; adding it changes what the coefficient describes, so report the model both with and without it. A variable unrelated to the predictor of interest can still help explain the outcome and make the estimates more precise. A coefficient that changes when a variable is added shows that the variables overlap, but not which kind of variable was added. And controlling for the variables you can measure estimates partial associations; it does not identify causal relationships, since unmeasured confounders, measurement error and other issues remain.
 
-**Interpreting the coefficients.** Every coefficient in a multiple regression is a [partial slope]{.important-text}: the expected change in $Y$ for a one-unit increase in that predictor, holding the others constant. That [all else equal]{.important-text} qualifier is what changes between simple and multiple regression, and it changes what you are entitled to say --- a significant coefficient now means the variable is associated with the outcome *even after accounting for* the others in the model. A variable with $k$ categories contributes $k - 1$ coefficients, each comparing one category with the reference. Changing the reference changes which comparisons you can read off; it changes nothing about fit or about the slopes on interval predictors.
+Every coefficient in a multiple regression is a [partial slope]{.important-text}: the expected change in $Y$ for a one-unit increase in that predictor, holding the others constant. That [all else equal]{.important-text} qualifier is what changes between simple and multiple regression, and it changes what a coefficient says: a significant coefficient now means the variable is associated with the outcome *even after accounting for* the others in the model.
 
-**Judging effect size.** A statistically significant coefficient is not necessarily an important one, so judge the [effect]{.important-text} in the units of the outcome. For a continuous predictor, multiply the slope by one standard deviation of that predictor to get the expected change across a typical difference. For a categorical predictor, the coefficient is already the whole difference between two categories --- compare it with the standard deviation of the outcome to see how large that difference is.
+A statistically significant coefficient is not necessarily a large one, so judge the size of each estimated relationship, its [effect]{.important-text} in the statistical sense, in the units of the outcome. For a continuous predictor, multiply the slope by one standard deviation of that predictor to get the expected change across a typical difference. For a categorical predictor, the coefficient is already the whole difference between two categories, so compare it with the standard deviation of the outcome.
 
-**Assessing fit.** The [Multiple R-squared]{.important-text} gives the share of variation the model accounts for. The [Adjusted R-squared]{.important-text} penalizes for the number of predictors, so it does not automatically rise whenever one is added --- a guard against [overfitting]{.important-text}, and the right statistic for comparing models of different sizes, provided they are fitted to the same outcome and the same cases. The [residual standard error]{.important-text} answers a different question, in the units of the outcome: how far a typical case falls from the fitted line.
+The [Multiple R-squared]{.important-text} gives the proportion of the variation in the outcome that the model accounts for. The [Adjusted R-squared]{.important-text} penalizes for the number of predictors, so it does not automatically rise whenever one is added. It guards against [overfitting]{.important-text}, and it is the right statistic for comparing models of different sizes, provided they are fitted to the same outcome and the same cases. The [residual standard error]{.important-text} answers a different question, in the units of the outcome: how far a typical case falls from the fitted line.
 
-**What controls do and do not buy.** [Omitted variable bias]{.important-text} can occur when a variable left out of the model helps explain the outcome and is also related to a predictor that is in it --- the included coefficient then partly captures the omitted variable's relationship with the outcome. Adding relevant controls reduces that problem without solving it: unmeasured [confounders]{.important-text}, measurement error and other issues remain. Controlling for measured differences is not the same as establishing causation.
+A categorical predictor enters a model as a labeled factor. `factor()` builds one: its `levels` argument sets the category order and so decides the [reference category]{.important-text}, and its `labels` argument supplies the printed names in the same order; `levels()` shows the result. A categorical variable with $k$ categories contributes $k - 1$ coefficients, each comparing one category with the reference. Choosing a different reference category and refitting, which `relevel()` does for one model without altering the variable, changes which comparisons you can read off; it changes nothing about fit or about the slopes on interval predictors. [Centering]{.important-text} a continuous predictor, by subtracting its mean, leaves the slopes unchanged and moves the intercept to describe a case at the average of that predictor rather than at zero on it. Center when zero lies outside the range the data cover.
 
-**Presenting results.** `summary()` is built for your own inspection --- raw variable names, every digit R can print, no indication of which numbers matter. A table built with `stargazer()` is built for a reader: labels in place of variable names, standard errors in parentheses, significance stars, fit statistics at the foot. `covariate.labels` names the rows in the order the coefficients appear, so check that order against the model rather than assuming it.
+`summary()` is built for your own inspection, with raw variable names, every digit R can print and no indication of which numbers matter. A table built with `stargazer()` is built for a reader: labels in place of variable names, standard errors in parentheses, significance stars and fit statistics at the foot. `covariate.labels` names the rows in the order the coefficients appear, so check that order against the model rather than assuming it.
 
-Tutorial 16 takes the coefficients you have estimated and interpreted here and turns them into predicted values: what the model predicts for a particular kind of case, and how that expectation shifts as one predictor moves. The same fitted models carry over --- the difference is the question you put to them.
+Tutorial 16 turns the coefficients estimated and interpreted here into predicted values: what the model predicts for a particular kind of case, and how that prediction changes as one predictor changes. The same fitted models carry over; what changes is the question asked of them.
 
 ```{r tutorial-success-banner-15, results="asis", echo=FALSE}
 cat('
