@@ -9,23 +9,23 @@ output:
     allow_skip: true
 runtime: shiny_prerendered
 description: >
-  One-way ANOVA and the two-sample, one-sample, and paired t-tests.
+  One-way ANOVA and difference-of-means tests for a categorical and an interval variable, and the paired t-test.
 ---
 
 ## Overview {#main-content}
 
-Political arguments are full of claims that some quantity runs higher in one kind of case than another: that unified governments pass more legislation than divided ones, that proportional systems seat more women than majoritarian ones, that incumbents raise more money than challengers. Tutorial 8 showed how to put such a claim next to the data by comparing group means. But two groups almost never have exactly the same mean, even when nothing systematic separates them, and a different realization of the same process would have produced a somewhat different gap. So a difference in group means, however suggestive, leaves open the question that matters: whether a gap that size would be surprising if there were no systematic difference between the groups.
+Political arguments are full of claims that some quantity is larger, on average, in one kind of case than in another: that unified governments pass more legislation than divided ones, that proportional systems seat more women than majoritarian ones, that incumbents raise more money than challengers. A comparison of group means shows whether the cases we observe fit such a claim. But two groups almost never have exactly the same mean, even when nothing systematic separates them: outcomes could have come out differently, so the group means could have come out differently too. A hypothesis test evaluates the strength of the evidence that a gap between group means reflects a systematic difference between the groups.
 
-This tutorial covers the tests that settle it when the outcome is interval and the groups are categorical: a one-way ANOVA, which asks whether any of the group means differ; a two-sample t-test, which sharpens that into a directional claim about two specific groups; a one-sample t-test against a fixed value; and a paired t-test for two measurements taken on the same cases. All four are worked through the same five explicit steps. If you need to review that procedure or the decision rule, go back to Tutorial 11.
+This tutorial covers three tests. Two test relationships between a categorical and an interval variable: a one-way ANOVA asks whether the mean of the interval variable differs across the categories, and a difference-of-means test compares the means of two specific groups. Both build on the comparisons of group means that Tutorial 8 introduces and on the logic of inference and hypothesis testing in Tutorials 10 and 11. The third, the paired t-test, compares two measurements taken on the same cases. Each test follows the same five steps, from stating the null hypothesis to saying what the result means substantively. `t.test()` can also test whether a single mean differs from a fixed value; Tutorial 11 covers that test.
 
-In this tutorial, you will learn how to test whether a categorical and an interval variable are related. Specifically, you will learn:
+In this tutorial, you will learn how to test hypotheses about group means. Specifically, you will learn:
 
-* How to test whether the means of an interval variable differ across categories of a categorical variable using a one-way ANOVA, with the `oneway.test()` function
-* How to sharpen a general ANOVA result into a directional two-sample t-test using `t.test()`, when a hypothesis predicts which of two specific groups will have the higher mean
-* How to use `filter()` with the `%in%` operator to narrow a multi-category variable to the two groups a hypothesis names before running a t-test
-* How to test whether a single sample mean differs from a fixed hypothesized value using a one-sample t-test
-* How to test whether the average difference between two variables measured on the same cases differs from zero using a paired t-test
-* How to organize any of these tests into the same five explicit steps, from stating the hypotheses to reporting what the result means
+* How to test whether the mean of an interval variable differs across the categories of a categorical variable using a one-way ANOVA, with the `oneway.test()` function
+* How to test whether the means of two specific groups differ using a difference-of-means test with `t.test()`, with a one-tailed alternative when the hypothesis predicts which group has the higher mean
+* How to use `filter()` with the `%in%` operator to narrow a multi-category variable to the two groups a hypothesis names before running a difference-of-means test
+* How to combine categories into the groups a hypothesis names by recoding a variable with `case_when()`, and how to check the result with `table()`
+* How to test whether the average difference between two measurements on the same cases differs from zero using a paired t-test
+* How to organize each of these tests into the five steps of the hypothesis testing procedure, from stating the null hypothesis to reporting what the result means
 
 ```{r setup, include=FALSE}
 library(learnr)
@@ -116,46 +116,34 @@ registerS3method("as.character", "formula", base::as.character.default,
 data("counties", package = "QPATutorialsCourse")
 data("world", package = "QPATutorialsCourse")
 
-# A simple random sample of counties, used by the one-sample t-test example.
-# The reported figures depend on this seed and this n: change either and
-# the mean, the t-statistic and the interval in the prose all change.
-set.seed(2026)
-county_sample_t <- counties[sample(nrow(counties), 150), ]
+# The two groups the democracy hypothesis compares. Students build this
+# variable in Practice 16; Run and observe 17 and later exercises use it.
+world$democracy2 <- case_when(world$dem_level4 %in% c("Full Democ", "Part Democ") ~ "Democracy",
+                              world$dem_level4 %in% c("Hybrid", "Authoritarian") ~ "Nondemocracy")
+
 ```
 
 ## Testing the Relationship Between a Categorical Variable and an Interval Variable
 
-Tutorial 8 compares means of an interval variable across categories of a categorical variable. But observed group means can differ even when the underlying process contains no systematic group difference --- a different realization could have produced somewhat different means. We test this kind of relationship using two complementary tools. A **one-way ANOVA** considers every category at once and asks whether the population means could plausibly all be equal. A **two-sample t-test** asks a narrower but sharper question: comparing exactly two specific groups, it can test a specific directional prediction in a way the ANOVA cannot. Since computing an ANOVA requires nothing beyond what we already have, the usual approach is to test the general claim first, then sharpen to a directional two-group t-test when the hypothesis supports one. We also look at two related but different questions: whether a single sample mean differs from a fixed hypothesized value, and whether the average difference between two variables measured on the same cases differs from zero.
+A comparison of group means describes the relationship between a categorical and an interval variable in the cases we observe. When a research question asks only what happened in those cases, the comparison answers it. Usually, though, a hypothesis is about something more general: a population the cases were sampled from, or the political process that produced them. Either way, group means can differ even when the variables are not systematically related. If the cases are a random sample, a different sample would have produced different means --- what Tutorial 10 calls sampling uncertainty. And the outcomes themselves could have come out somewhat differently, because many small influences outside the explanation being studied affect each case --- process uncertainty.
 
-Tutorial 12 organizes the building blocks of a hypothesis test --- introduced conceptually in Tutorials 10 and 11 --- into five explicit steps:
+A hypothesis test evaluates the strength of the evidence for a relationship: it asks how surprising a difference at least as large as the one observed would be if the two variables were not systematically related. The data frames in this tutorial, **counties** and **world**, cover every county and nearly every country, so the uncertainty here is process uncertainty, and the hypotheses concern the true means in the process that produced the data.
 
-1. State the null hypothesis, $H_0$ --- a claim about the population.
-
-2. State the alternative hypothesis, $H_A$. Like the null, it is a claim about the population.
-
-3. Run the test and obtain a test statistic.
-
-4. Find the p-value associated with that test statistic.
-
-5. Decide whether to reject or fail to reject $H_0$, and report what that means substantively.
-
-We will follow these same five steps to test relationships between a categorical and an interval variable, and for the one-sample and paired t-tests that follow.
-
-A word about the data frames used below. Neither **counties** nor **world** is a random sample from a larger population the way a survey sample is. For the ANOVA and the two-sample t-tests, inference rests instead on treating the observed cases as realizations of a broader process that could have produced different outcomes. Under that reading the p-value asks how surprising group differences this large would be if that broader process contained no systematic difference between the groups. The one-sample t-test later in the tutorial is built differently, on a sample drawn at random from the county data --- the contrast is worth watching for.
+The **one-way ANOVA** considers every category of the categorical variable at once and asks whether the mean of the interval variable is the same in all of them. A **difference-of-means test** compares the means of exactly two groups. The research hypothesis decides which test to use. If it predicts only that the mean differs across the categories, the ANOVA answers it. If it predicts a difference between two specific groups, the difference-of-means test does, either one-tailed or two-tailed. Each example below runs both tests on the same data so that you can see what each one answers; in your own research, you would run the test your hypothesis calls for.
 
 ## The One-Way ANOVA
 
-The [one-way ANOVA]{.important-text} compares two kinds of variability: [between-group variability]{.important-text}, how far the group means are from each other, against [within-group variability]{.important-text}, how spread out individual cases are around their own group's mean --- variability that has nothing to do with group membership at all. ANOVA summarizes the relationship between these two quantities in a single test statistic, the [F-statistic]{.important-text}:
+The [one-way ANOVA]{.important-text} --- ANOVA stands for analysis of variance --- compares two kinds of variability: [between-group variability]{.important-text}, how far the group means are from each other, against [within-group variability]{.important-text}, how spread out individual cases are around their own group's mean, the variability that differences between the group means do not account for. ANOVA summarizes the relationship between these two quantities in a single test statistic, the [F-statistic]{.important-text}:
 
 $$F=\frac{\text{between-group variability}}{\text{within-group variability}}$$
 
-If the population means really are all equal, the differences among the observed group means reflect nothing but chance, so $F$ should be close to 1. If the population means differ, the group means will tend to be far apart relative to the ordinary spread within each group, and $F$ will be large. As with the test statistics in earlier tutorials, you do not need to remember the formula behind $F$ --- understand the logic, and let R compute it for you.
+If the true means really are all equal, the differences among the observed group means reflect nothing but chance, so there is no reason for $F$ to be large. If the true means differ, the group means will tend to be far apart relative to the ordinary spread within each group, and $F$ will be large. As with the test statistics in earlier tutorials, you do not need to remember the formula behind $F$ --- understand the logic, and let R compute it for you.
 
-The formula above captures the intuition. In practice, R's `oneway.test()` uses a Welch adjustment that handles unequal variances across groups --- the same default it applies to the two-sample t-test. This modifies how the denominator is calculated but preserves the same broad logic: large between-group spread relative to within-group spread produces a large $F$ and a small p-value.
+The formula above conveys the intuition rather than the exact calculation. R's `oneway.test()` adjusts the calculation so that the groups' spreads can differ, but the logic is the same: large between-group spread relative to within-group spread produces a large $F$ and a small p-value.
 
-The figure below makes this concrete. Both panels show three groups with exactly the same three means. The only thing that differs is how spread out the individual values are within each group.
+The figure below makes this concrete. It uses hypothetical data: each dot is one case, placed at its value of the interval variable, and each column of dots is one group. Both panels show three groups with exactly the same three means, marked by the black diamonds. The only thing that differs is how spread out the cases are within each group.
 
-```{r concept-f-statistic-illustration, echo=FALSE, fig.width=9, fig.height=4, out.width="100%", fig.alt="Two side-by-side panels of dot plots, each showing three groups --- Group A, Group B, and Group C --- with identical group means of 10, 15, and 20, marked by black diamonds. In the left panel, labeled 'Low within-group spread (F about 718),' each group's points are tightly clustered around its mean with little overlap between groups. In the right panel, labeled 'High within-group spread (F about 29),' each group's points are widely spread with substantial overlap between adjacent groups, even though the group means remain at the same three positions."}
+```{r concept-f-statistic-illustration, echo=FALSE, fig.width=9, fig.height=4, out.width="100%", fig.alt="Two side-by-side panels of dot plots of hypothetical data, each showing three groups --- Group A, Group B, and Group C --- with identical group means of 10, 15, and 20, marked by black diamonds. Each dot is one case. In the left panel, labeled 'Low within-group spread (F about 718),' each group's points are tightly clustered around its mean with little overlap between groups. In the right panel, labeled 'High within-group spread (F about 29),' each group's points are widely spread with substantial overlap between adjacent groups, even though the group means remain at the same three positions."}
 set.seed(13)
 groups <- c("Group A", "Group B", "Group C")
 means  <- c(10, 15, 20)
@@ -198,19 +186,17 @@ ggplot(f_illustration, aes(x = group, y = value)) +
                size = 6, color = "#000000") +
   facet_wrap(~panel) +
   labs(title = "Same Group Means, Different Within-Group Spread",
-       subtitle = "Black diamonds mark the group means",
+       subtitle = "Each dot is one case; black diamonds mark the group means",
        x = NULL,
-       y = "Value",
+       y = "Value of the interval variable",
        caption = "Hypothetical data")
 ```
 
 Both panels have exactly the same group means --- 10, 15, and 20, marked by the black diamonds --- but the left panel's tightly clustered values produce an $F$ of about 718, while the right panel's widely spread, overlapping values produce an $F$ of about 29. The means are identical; only the within-group variability differs. That is precisely what $F$ is measuring.
 
-The two numbers are worth comparing. The values in the right panel are spread five times as widely as those on the left, and 718 divided by 29 is very close to 25 --- five squared. That is the formula doing exactly what it says: within-group variability sits in the denominator, so multiplying the spread by five divides $F$ by twenty-five, while the between-group distances in the numerator never move.
+The null distributions in Tutorial 11 came in more than one shape, and several of them followed the bell-shaped normal curve. In Tutorial 12, $\chi^2$ introduced a different shape: bounded at 0 and stretched into a long right tail, because it is built entirely from squared terms. $F$ follows yet another distribution, for a closely related reason --- it is a ratio of two variability measures, each built from squared terms, so $F$ itself can never be negative either. Like $\chi^2$, its distribution starts at 0 and skews to the right rather than spreading symmetrically. Its exact shape depends on two degrees-of-freedom values, which R reports with the test.
 
-In Tutorials 10 and 11, the sampling distribution developed was the normal curve --- symmetric and bell-shaped. In Tutorial 12, $\chi^2$ introduced a different shape: bounded at 0 and stretched into a long right tail, because it is built entirely from squared terms. $F$ follows yet another distribution, for a closely related reason --- it is a ratio of two variability measures, each built from squared terms, so $F$ itself can never be negative either. Like $\chi^2$, its distribution starts at 0 and skews to the right rather than spreading symmetrically. The exact shape depends on two degrees-of-freedom values --- the numerator and denominator df R reports with the test --- rather than just one, but as before, the precise calculation is one more thing this course will not dwell on.
-
-What does not change is the underlying logic. Just as with the normal and chi-square distributions, a hypothesis test locates your observed $F$ on this distribution and asks how far into the tail it falls. An $F$ value far out in that long right tail is one that would be rare if the population means were really all equal --- exactly the kind of evidence a hypothesis test is built to evaluate. R converts $F$ into a p-value this way automatically, and we apply the same decision rule as always: a small p-value (conventionally below .05) leads you to reject the null hypothesis that the population means are equal, while a large p-value means we fail to reject it.
+What does not change is the underlying logic. Just as with the normal and chi-square distributions, a hypothesis test locates your observed $F$ on this distribution and asks how far into the tail it falls. An $F$ value far out in that long right tail is one that would be rare if the true means were really all equal --- exactly the kind of evidence a hypothesis test is built to evaluate. R converts $F$ into a p-value this way automatically, and the same decision rule applies as always: a small p-value (conventionally below 0.05) leads you to reject the null hypothesis that the true means are equal, while a large p-value means you fail to reject it.
 
 ### Running the Test with `oneway.test()`
 
@@ -218,7 +204,7 @@ To run a one-way ANOVA in R, we use the `oneway.test()` function: a formula, wit
 
 Notice that the formula uses bare variable names --- `outcome` and `group` --- not `df$outcome` and `df$group`. That is what the `data` argument is for, exactly as in `ggplot()`: it tells R where to look up the names. You will see the same pattern in `t.test()` later in this tutorial.
 
-By default, `oneway.test()` does not assume the population variances are equal across groups --- the same default stance R takes for the two-sample t-test you will meet later in this tutorial. The output reports the F-statistic, two degrees-of-freedom values, and a p-value. Because of how the unequal-variance correction is calculated, the denominator degrees of freedom is often not a whole number --- that is expected, not an error, and it is one more thing this course will not dwell on. The test statistic and the p-value are the two you use to reach a conclusion.
+By default, `oneway.test()` does not assume the variances are equal across groups --- the same default R uses for the difference-of-means test later in this tutorial. The output reports the F-statistic, two degrees-of-freedom values, and a p-value. Because of how the unequal-variance correction is calculated, the denominator degrees of freedom is often not a whole number --- that is expected, not an error, and it is one more thing these tutorials will not dwell on. The test statistic and the p-value are the two you use to reach a conclusion.
 
 Putting those together, every one-way ANOVA in this tutorial has the same shape: the interval outcome, a tilde, the categorical variable that defines the groups, and the data frame both live in.
 
@@ -228,32 +214,48 @@ Putting those together, every one-way ANOVA in this tutorial has the same shape:
 oneway.test(outcome_variable ~ grouping_variable, data = yourdata)
 ```
 
-One thing about this test is worth noting before we formalize the procedure. Its null states that all population group means are equal --- $H_0: \mu_1 = \mu_2 = \ldots = \mu_k$ --- and its alternative that at least one differs from the others. Notice what the alternative does not say: not which mean, and not in which direction. That vagueness is not sloppiness; it is what an omnibus test claims, and it is the reason a directional hypothesis needs a second test.
+One thing about this test is worth noting before the five steps are applied to it. Its null says that the true mean is the same in every group, $H_0: \mu_1 = \mu_2 = \ldots = \mu_k$, where $k$ is the number of groups, and its alternative says that at least one differs from the others. It does not say which means differ or in which direction. That is the difference between the two tests in this tutorial: the ANOVA asks whether all the group means are equal, and the difference-of-means test compares two of them. When the categorical variable has only two categories, there are only two means to compare, and the two tests are the same: a one-way ANOVA on those two groups and a two-tailed difference-of-means test give the same p-value.
+
+## The Five-Step Hypothesis Testing Procedure
+
+Every test in this tutorial follows the [five-step hypothesis testing procedure]{.important-text} that Tutorial 11 introduces:
+
+::: {.important-note}
+**The five-step hypothesis testing procedure**
+
+1. State the null hypothesis.
+2. State the alternative hypothesis.
+3. Run the appropriate statistical test and obtain the test statistic.
+4. Find the associated p-value.
+5. Decide whether to reject the null hypothesis and report the substantive conclusion.
+:::
+
+Hypotheses concern parameters or relationships in the population or process we want to learn about, not statistics observed in our data. Here that is the process that produced the counties' college attainment and votes and the countries' economic development and income inequality. A parameter is written with a Greek letter: $\mu$ (mu) is the true mean, and $\bar{x}$ (x-bar) is the mean observed in the data.
 
 ## Is College Attainment Lower in Rural Counties?
 
-College attainment was one of the cleaner patterns in Tutorial 8: urban counties averaged well above the other two categories, which sat close to each other. The argument there was about migration rather than schooling --- work requiring a degree clusters where firms, clients and universities sit close together, so graduates end up living in and around cities whatever their counties of origin sent to college. The question now is whether gaps as consistent as those would be surprising if the null hypothesis were true, then whether the specific urban-versus-rural contrast the hypothesis predicts holds up.
+A familiar observation about American politics is that college graduates are concentrated in and around cities. A comparison of the mean proportion of college graduates across the counties shows the pattern that observation leads us to expect: urban counties average well above the other two categories, which are close to each other. The argument is about migration rather than schooling --- work requiring a degree is concentrated where firms, clients and universities are close together, so graduates end up living in and around cities, whatever county they grew up in. The comparison of means cannot say whether gaps of that size reflect a relationship between rurality and college attainment, or are the kind of gaps that could appear even without one.
 
-The hypothesis, unchanged from Tutorial 8:
+The hypothesis:
 
 ::: {.hypothesis}
-In a comparison of [counties], those that are [more rural] will have a [lower share of college graduates] than will those that are [more urban].
+In a comparison of [counties], those that are [more rural] will tend to have a [lower proportion of college graduates] than will those that are [more urban].
 :::
 
 The data frame **counties** contains the ordinal variable **rural**, which takes the value 0 for urban counties, 1 for counties that are neither distinctly urban nor rural, and 2 for rural counties. It also contains the interval variable **prop_college_grad**, the proportion of a county's residents age 25 or older who have completed a bachelor's degree or higher. Every county has a recorded value of **rural**, while **prop_college_grad** is missing for 1 county, so any summary you compute from it describes the 3,111 counties with a recorded value rather than all 3,112 in the data. **rural** is the explanatory variable and **prop_college_grad** is the outcome.
 
-### Testing the General Claim
+This example asks two different questions of the same data: whether college attainment differs across the three categories, which the ANOVA answers, and whether rural counties have a lower proportion of college graduates than urban counties, which the difference-of-means test introduced in the next section answers.
 
-The hypotheses below use $\mu$ (mu), the population mean --- the Greek-letter counterpart to the sample mean $\bar{x}$, following the convention from Tutorial 10.
+### Testing the General Claim
 
 #### Step 1: State the Null Hypothesis
 
 $$H_0: \mu_{urban}=\mu_{neither}=\mu_{rural}$$
-where $\mu$ is the mean proportion of college graduates in the population.
+where $\mu$ is the true mean proportion of college graduates.
 
 #### Step 2: State the Alternative Hypothesis
 
-$$H_A: \text{at least one population mean differs from the others}$$
+$$H_A: \text{at least one true mean differs from the others}$$
 
 #### Step 3: Run the Test
 
@@ -263,53 +265,55 @@ $$H_A: \text{at least one population mean differs from the others}$$
 oneway.test(prop_college_grad ~ rural, data = counties)
 ```
 
-The output reports, in order: the F-statistic (labeled `F`), the numerator and denominator degrees of freedom (`num df` and `denom df`), and the p-value. As noted earlier, the denominator degrees of freedom will likely not be a whole number --- that is expected.
+The output reports, in order: the F-statistic (labeled `F`), the numerator and denominator degrees of freedom (`num df` and `denom df`), and the p-value.
 
 #### Steps 4 and 5: Find the p-value, Decide, and Report the Result
 
 **Apply 2: Interpret the ANOVA result**
 
-Find the p-value in your output and compare it to .05 before answering.
-
 ```{r quiz-collegegrad-general-result, echo=FALSE}
-question("Find the p-value in your output. Which statement best summarizes what this test tells us?",
-  correct = "Right. An ANOVA p-value carries no direction.",
-  answer("We reject the null --- evidence that the three means are not all equal --- but that evidence carries no direction",
+question("Which statement best summarizes what this test tells us?",
+  correct = "Right. An ANOVA result does not say which group has the higher mean.",
+  answer("We reject the null --- evidence that the three means are not all equal, though not of which group is highest",
          correct = TRUE,
-         message = "At F = 239.35 the p-value is far below .05, so group means this far apart would be very unlikely if the three population means were equal. Notice what F was built from, though: a ratio of between-group spread to within-group spread, both of them sums of squared distances. Squaring discards sign, so a table where college attainment falls with rurality and one where it rises produce the same F. The test tells you the means differ somewhere; it has no way to say which group is highest, or even which two differ. That is why the hypothesis needs the t-test that follows."),
+         message = "At F = 239.35 the p-value is far below 0.05, so group means this far apart would be very unlikely if the three true means were equal. Rejecting that null tells you the means are not all equal, and nothing more: it does not say which group is highest or which groups differ. A hypothesis that predicts a direction calls for the difference-of-means test that follows."),
   answer("We reject the null hypothesis, which provides strong evidence that urban counties have a higher mean proportion of college graduates than rural counties",
-         message = "Rejecting this null is evidence that the three population means are not all equal, and no more. It names no group and no direction, so it cannot support a claim about urban counties in particular --- that is what the t-test is for."),
+         message = "Rejecting this null is evidence that the three true means are not all equal, and no more. It names no group and no direction, so it cannot support a claim about urban counties in particular --- that is what the difference-of-means test is for."),
   answer("We fail to reject the null hypothesis, so there is no relationship between rural and prop_college_grad",
-         message = "A p-value this small leads you to reject the null, not fail to reject it. Failing to reject would require a p-value above .05 --- and even then it would not show that no relationship exists, only that these data gave no strong evidence against that possibility."),
-  answer("We reject the null hypothesis, and since the relationship runs across all three rurality categories, the directional claim is also established",
-         message = "Running across all three categories is not the same as running in a particular direction. F is built from squared distances, so it would be just as large if the pattern ran the other way. The direction is visible in the group means --- but it is the t-test, not this one, that weighs evidence for it."),
+         message = "A p-value this small leads you to reject the null, not fail to reject it. Failing to reject would require a p-value at or above 0.05 --- and even then it would not show that no relationship exists, only that these data gave no strong evidence against that possibility."),
+  answer("We reject the null hypothesis, and since the test included all three rurality categories, the directional claim is also established",
+         message = "A test that includes all three categories is not a test of direction. Rejecting the ANOVA's null says only that the three true means are not all equal, and group means in the opposite order would lead to the same result. The group means show the direction; the difference-of-means test, not this one, tests it."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "Find the p-value and compare it to .05. Then ask what F was built from, and whether that arithmetic could tell a rising pattern from a falling one."
+  try_again = "Find the p-value and compare it to 0.05. Then consider what rejecting the claim that all three true means are equal does and does not tell you about which group has the highest mean."
 )
 ```
 
-Testing the directional claim requires a second tool, which the next section introduces.
-
-## The Two-Sample t-Test
-
-The ANOVA has answered the general question. The directional claim needs a different tool --- one that compares exactly two groups and can test which way the difference runs. That is a [two-sample t-test]{.important-text}, run with the `t.test()` function you will also use for the one-sample and paired tests later in this tutorial.
+## The Difference-of-Means Test
 
 ### The Logic of the Test
 
-A two-sample t-test states a null that two specific population means are equal, and a directional alternative that one is greater or less than the other --- a sharper pair of claims than the ANOVA's, and about two groups rather than all of them.
+A [difference-of-means test]{.important-text}, run with `t.test()`, compares the mean of an interval variable in one group to its mean in another. It compares exactly two groups at a time. You will also see this called a two-sample t-test; the "two samples" are the two groups being compared, which can both come from a single data set, such as all the counties here or one national survey. Unlike the ANOVA, it can test a specific direction --- a one-tailed test, when a hypothesis predicts which group should have the higher mean. Whether to run it depends on the hypothesis, not on whether an ANOVA was run first or came out significant.
 
-Unlike chi-square and F, which are right-skewed and bounded at zero, t is symmetric and bell-shaped --- the same general shape as the normal curve. Tutorials 10 and 11 named it in passing as the small-sample alternative to that curve; here is what that means. The difference shows up in the tails: with smaller samples, individual estimates of variability are themselves less reliable, so extreme values of the test statistic are a bit more likely than the normal curve alone would suggest, and the t-distribution's wider tails account for that. The exact shape depends on degrees of freedom --- few degrees of freedom means noticeably heavier tails, and as degrees of freedom grow, the t-distribution converges to the normal curve. As with chi-square and F, the logic does not change: locate your observed statistic on this distribution, see how far into the tail it falls, and let R compute the resulting p-value --- whichever version of `t.test()` you are running: two-sample, one-sample, or paired.
+A difference-of-means test states a null that two true means are equal. The alternative says either that they differ, a two-tailed test, or that one is greater than the other, a one-tailed test.
+
+The test statistic is the [t-statistic]{.important-text}. Like the z-statistic in Tutorial 11, it measures the distance between the point estimate and the value the null hypothesis gives, in estimated standard errors. Here the point estimate is the difference between the two observed means, and the null hypothesis gives a difference of 0:
+
+$$t=\frac{\bar{x}_1-\bar{x}_2}{\text{estimated standard error of the difference}}$$
+
+A t-statistic near 0 means the two observed means are close together compared with the estimated standard error of their difference, which measures how much that difference could vary from one set of outcomes to another. A t-statistic far from 0 means they are far apart compared with that standard error. How much the difference could vary, and so how precisely it is estimated, depends on how spread out the cases are within each group and on how many cases each group has: less spread and more cases give a smaller standard error.
+
+Unlike chi-square and F, which are right-skewed and bounded at zero, the t-distribution is symmetric and bell-shaped --- the same general shape as the normal curve. Tutorial 11 used the normal curve to find the p-value for a z-statistic. R uses the t-distribution instead because the standard error is itself estimated from the data. With few cases, that estimate is less reliable, so extreme values of the test statistic are a bit more likely than the normal curve suggests, and the t-distribution has wider tails to account for that. With as many cases as the tests in this tutorial use, the two curves are nearly identical. The output also reports the degrees of freedom R used to pick the curve; you do not need them to reach a conclusion. As with chi-square and F, the logic does not change: locate your observed statistic on this distribution, see how far into the tail it falls, and let R compute the resulting p-value. The same is true of every use of `t.test()`, including the one-sample test in Tutorial 11 and the paired test later in this tutorial.
 
 ### Running the Test with `t.test()`
 
-`t.test()` compares the means of exactly two groups. When a categorical variable has exactly two categories, we can use formula notation directly: `t.test(outcome ~ group, data = df)`. Several of the categorical variables in this tutorial have three or four categories, so before running a directional t-test we will first use `filter()` with the `%in%` operator to narrow the data down to the two specific categories the hypothesis compares, then use formula notation on that filtered data. You will see this pattern in every directional t-test in this tutorial.
+`t.test()` compares the means of exactly two groups. When a categorical variable has exactly two categories, we can use formula notation directly: `t.test(outcome ~ group, data = df)`. Several of the categorical variables in this tutorial have three or four categories, so before running a difference-of-means test we will first use `filter()` with the `%in%` operator to narrow the data down to the two specific categories the hypothesis compares, then use formula notation on that filtered data. You will see this pattern in every difference-of-means test in this tutorial.
 
-As with `prop.test()` in Tutorial 12, the `alternative` argument controls whether the test is one-tailed or two-tailed. The default, `alternative = "two.sided"`, tests whether the two means differ in either direction. When a hypothesis predicts a specific direction, we use `alternative = "less"` or `alternative = "greater"`. The key rule: `alternative = "less"` tests whether the *first* group's mean is lower than the *second's*; `alternative = "greater"` tests whether the first group's mean is higher. For numeric grouping variables, R orders groups by their numeric value. For character variables, R orders groups alphabetically. Always check which group will come first before choosing `alternative` --- the labels attached to the group estimates in the output are an easy way to confirm R's ordering.
+As with `prop.test()` in Tutorial 12, the `alternative` argument controls whether the test is one-tailed or two-tailed. The default, `alternative = "two.sided"`, tests whether the two means differ in either direction. When a hypothesis predicts a specific direction, we use `alternative = "less"` or `alternative = "greater"`. The key rule: `alternative = "less"` tests whether the *first* group's mean is lower than the *second's*; `alternative = "greater"` tests whether the first group's mean is higher. For numeric grouping variables, R orders groups by their numeric value. For character variables, R orders groups alphabetically. For factor variables, R orders groups by the factor's levels, the order the categories were given when the factor was created, whatever their names. Always check which group will come first before choosing `alternative` --- the labels attached to the group estimates in the output are an easy way to confirm R's ordering.
 
-Alongside the p-value, `t.test()` reports a confidence interval, as `prop.test()` did in Tutorial 12. What it is an interval *for* depends on which version you are running --- the difference in means here, and something different for the one-sample and paired tests later.
+Alongside the p-value, `t.test()` reports a confidence interval, as `prop.test()` did in Tutorial 12. For a difference-of-means test, it is an interval for the difference between the two true means, calculated as the first group's mean minus the second group's. That is the same order `alternative` uses, so an interval that lies entirely above 0 provides evidence that the first group's true mean is the higher one.
 
-Putting those together, a directional two-sample t-test takes two steps: narrow the data to the two groups the hypothesis names, then run the test on what is left.
+Putting those together, a difference-of-means test on a variable with more than two categories takes two steps: narrow the data to the two groups the hypothesis names, then run the test on what is left.
 
 **Example code:**
 
@@ -324,12 +328,12 @@ t.test(outcome_variable ~ grouping_variable,
 
 ## College Attainment: Testing the Directional Claim
 
-The hypothesis does not just predict that the three group means differ --- it predicts a specific direction: the mean proportion of college graduates should be higher among urban counties than among rural counties specifically. The group means from Tutorial 8 run in that direction. But the ANOVA p-value does not directly test that specific one-tailed contrast. To do that, we compare the two endpoint categories --- urban and rural --- using `filter()` to narrow the data to just those two groups before running a two-sample t-test.
+The hypothesis does not just predict that the three group means differ --- it predicts a specific direction: the mean proportion of college graduates should be higher among urban counties than among rural counties specifically. The group means described above run in that direction. But the ANOVA p-value does not directly test that specific one-tailed contrast. To do that, compare the two endpoint categories --- urban and rural --- using `filter()` to narrow the data to just those two groups before running a difference-of-means test. The hypothesis contrasts the two ends of the rurality scale, so the 1,323 counties that are neither urban nor rural belong to neither group and take no part in this test. That makes the test narrower than the hypothesis: it compares the endpoints, and it does not test whether college attainment also falls from urban to middle counties or from middle to rural ones.
 
 ### Step 1: State the Null Hypothesis
 
 $$H_0: \mu_{urban}=\mu_{rural}$$
-where $\mu$ is the mean proportion of college graduates in the population.
+where $\mu$ is the true mean proportion of college graduates.
 
 ### Step 2: State the Alternative Hypothesis
 
@@ -339,11 +343,11 @@ $$H_A: \mu_{urban} > \mu_{rural}$$
 
 We set `alternative = "greater"` because the hypothesis predicts that the urban mean is *higher* than the rural mean --- not just different from it. The `filter()` call keeps only counties where **rural** equals 0 (urban) or 2 (rural), dropping those equal to 1 (neither), which leaves exactly the two groups `t.test()`'s formula notation requires --- 1,162 urban counties and 627 rural ones. **prop_college_grad** is recorded for every one of them, so all 1,789 enter the test.
 
-This is a new use of `filter()`. Rather than piping a filtered result straight into a plot or a summary function, here we save the filtered data frame as a new object, `counties_urban_rural`, and then pass it to `t.test()` separately via the `data =` argument --- because `t.test()` does not accept piped input the way `ggplot()` does. The two steps are: filter down to the right cases, then run the test on that filtered data.
+This is a new use of `filter()`. Rather than piping a filtered result straight into a plot or a summary function, here we save the filtered data frame as a new object, `counties_urban_rural`, and then pass it to `t.test()` through the `data =` argument. The two steps are: filter down to the right cases, then run the test on that filtered data.
 
 Load [dplyr]{.package-name} with `library(dplyr)` before using `filter()` and the pipe. Once loaded, it is available for all subsequent exercises in this tutorial.
 
-**Run and observe 3: A one-tailed two-sample t-test**
+**Run and observe 3: A one-tailed difference-of-means test**
 
 ```{r ttest-collegegrad-urban-rural, exercise=TRUE, exercise.cap="Run and observe 3"}
 library(dplyr)  # first use in this tutorial; it stays loaded from here on
@@ -355,20 +359,18 @@ t.test(prop_college_grad ~ rural, data = counties_urban_rural, alternative = "gr
 
 **Practice 4: Match the output's group labels to the categories**
 
-Look at how **rural** is coded and match the numeric labels in the output to the categories they represent.
-
 ```{r quiz-collegegrad-group-labels, echo=FALSE}
 question("In the `t.test()` output above, the alternative hypothesis line refers to 'group 0' and 'group 2', and the sample estimates report 'mean in group 0' and 'mean in group 2'. Which counties do these labels refer to?",
   correct = "Right. R prints the stored codes, not the category names.",
   answer("Group 0 refers to urban counties, and group 2 refers to rural counties",
          correct = TRUE,
-         message = "**rural** is stored as a number --- 0 for urban, 1 for neither, 2 for rural --- and R labels the groups with whatever values it finds, so the output says 0 and 2 rather than \"urban\" and \"rural.\" Nothing in the printout tells you which is which; you have to carry the coding with you. This is the same hazard `CrossTable()` presents in Tutorial 12, where the columns printed as 0, 1 and 2 for the same reason. Translate the codes back into categories before you interpret any result, or it is easy to report the comparison backwards."),
+         message = "**rural** is stored as a number --- 0 for urban, 1 for neither, 2 for rural --- and R labels the groups with whatever values it finds, so the output says 0 and 2 rather than \"urban\" and \"rural.\" Nothing in the printout tells you which is which; you need to know how the variable is coded. This is the same hazard `CrossTable()` presents in Tutorial 12, where the columns printed as 0, 1 and 2 for the same reason. Translate the codes back into categories before you interpret any result, or it is easy to report the comparison backwards."),
   answer("Group 0 refers to rural counties, and group 2 refers to urban counties",
          message = "This reverses the coding. rural is coded 0 for urban counties and 2 for rural counties --- not the other way around."),
   answer("Group 0 and group 2 refer to two different values of prop_college_grad, not to categories of rural",
          message = "prop_college_grad is the outcome variable being averaged within each group --- it is not itself split into 'group 0' and 'group 2'. Those labels come from the values of rural, the explanatory variable."),
-  answer("It is not possible to tell which counties group 0 and group 2 refer to from this output alone",
-         message = "It is possible --- R reports the numeric codes from the explanatory variable directly. You need to recall, from how rural was defined, which code corresponds to which category."),
+  answer("Group 0 and group 2 are numbers R assigns to the groups in the order the counties appear in the data",
+         message = "R does not number the groups itself: 0 and 2 are the values stored in rural. To read them, you need the variable's coding, which this example gives: 0 for urban counties and 2 for rural counties."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
   try_again = "Look back at how rural was defined when we introduced this example --- which numeric code was assigned to urban counties, and which to rural counties?"
@@ -377,62 +379,60 @@ question("In the `t.test()` output above, the alternative hypothesis line refers
 
 ### Steps 4 and 5: Find the p-value, Decide, and Report the Result
 
-The output also reports a 95% confidence interval --- here (0.072, Inf), for the difference in means, group 0 minus group 2. One bound is the theoretical extreme rather than a value calculated from the data, because this is a one-tailed test; for a difference in means that extreme is Inf, since a mean difference has no fixed upper limit the way a proportion does. The bound that matters is the calculated one, 0.072, and what to ask of it is whether the interval excludes 0. When a confidence interval and a hypothesis test are matched --- same significance level, same one- or two-tailed specification --- they agree, and here both point the same way.
+The output also reports a 95% confidence interval for the difference in means, urban minus rural (group 0 minus group 2). Because this is a one-tailed test asking whether the urban mean is higher, R calculates only a lower bound and prints Inf for the other end: a one-tailed interval has no calculated bound in the direction the test does not ask about.
 
 **Apply 5: Evaluate the rural/college-attainment hypothesis**
 
-Find the p-value and the sample estimates in your output before answering.
-
 ```{r quiz-collegegrad-directional-result, echo=FALSE}
-question("Find the p-value in your output. Does this result provide statistically significant evidence in support of the hypothesis?",
+question("Does the difference-of-means test provide statistically significant evidence in support of the hypothesis?",
   correct = "Right. Significant, and in the direction the hypothesis predicted.",
-  answer("Yes --- the p-value is far below .05 and urban counties have the higher mean, as predicted",
+  answer("Yes --- the p-value is far below 0.05 and urban counties have the higher mean, as predicted",
          correct = TRUE,
-         message = "Urban counties average 0.255 against 0.177 for rural ones, and the p-value is below .001, so a gap that size would be very unlikely if the two population means were equal. The confidence interval agrees, excluding 0. This is where the ANOVA's limitation gets repaired: that test gave evidence that the three means are not all equal without saying which or in which direction, and this one weighs evidence for the specific contrast the hypothesis names. Neither result proves the hypothesis; together they are what support for it looks like."),
-  answer("Yes, but only weakly --- the p-value is small because the sample has over 3,000 counties, not because the effect is meaningful",
+         message = "Urban counties average 0.255 against 0.177 for rural ones. The t-statistic, 19.556, means that difference is nearly 20 estimated standard errors above 0, and the p-value is below 0.001, so a gap at least this large would be very unlikely if the two true means were equal. The confidence interval agrees: its calculated lower bound, 0.072, is above 0. This is statistically significant evidence in support of the hypothesis: this test asks the question the hypothesis asks, and the difference is in the direction the hypothesis predicted. It does not prove the hypothesis; it is what support for it looks like."),
+  answer("Yes, but only weakly --- the p-value is small because the test uses nearly 1,800 counties, not because the effect is meaningful",
          message = "Sample size does affect p-values, but the group means themselves tell the story too: urban counties average 0.255 --- 25.5% of residents age 25 or older --- compared with 0.177 for rural counties, a gap of nearly 8 percentage points. Both the statistical significance and the magnitude of the difference support the hypothesis."),
-  answer("No --- the p-value is below .05, so we fail to reject the null hypothesis",
-         message = "This reverses the decision rule. A p-value *below* .05 leads you to *reject* the null hypothesis, not fail to reject it. We fail to reject the null only when the p-value is *above* .05."),
+  answer("No --- the p-value is below 0.05, so we fail to reject the null hypothesis",
+         message = "This reverses the decision rule. A p-value *below* 0.05 leads you to *reject* the null hypothesis, not fail to reject it. We fail to reject the null only when the p-value is *at or above* 0.05."),
   answer("We cannot conclude anything about direction from this test because the ANOVA already established the relationship",
-         message = "The ANOVA provides evidence that the means are not all equal across the three groups, but its p-value does not directly test whether urban counties specifically have a higher mean than rural counties. This t-test is what directly evaluates that contrast. The two results answer different questions."),
+         message = "The ANOVA provides evidence that the means are not all equal across the three groups, but its p-value does not directly test whether urban counties specifically have a higher mean than rural counties. This difference-of-means test is what directly evaluates that contrast. The two results answer different questions."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "Find the p-value and compare it to .05. Then check whether the sample estimates match the direction the hypothesis predicted: which group (0 or 2) has the higher mean?"
+  try_again = "Find the p-value and compare it to 0.05. Then check whether the sample estimates match the direction the hypothesis predicted: which group (0 or 2) has the higher mean?"
 )
 ```
 
 ## Is the Democratic Vote Percentage Related to a County's Racial Majority?
 
-The racial majority example from Tutorial 8 produced one of the starkest contrasts in that tutorial: Black Majority counties averaged a Democratic vote percentage more than 30 percentage points above White Majority counties. The argument was about the parties rather than the voters --- since the civil rights realignment the Democratic Party has been the one identified with civil rights and voting rights enforcement, and voters who care most about those issues have sorted toward it and stayed. Testing the claim formally introduces a new challenge: the variable has four categories, but the hypothesis names only two of them, so the data have to be filtered first.
+A comparison of the mean Democratic vote percentage across the counties' racial-majority categories shows one of the starkest contrasts in county politics: in 2016, Black Majority counties averaged a Democratic vote percentage more than 30 percentage points above White Majority counties. The argument is about the parties rather than the voters --- since the civil rights realignment the Democratic Party has been the one identified with civil rights and voting rights enforcement, and voters who care most about those issues have sorted toward it and stayed.
 
-The hypothesis, unchanged from Tutorial 8:
+The hypothesis:
 
 ::: {.hypothesis}
-In a comparison of [counties], those with a [Black racial majority] will have a [higher mean Democratic vote percentage] than will those with a [White racial majority].
+In a comparison of [counties], those with a [Black racial majority] will tend to have a [higher mean Democratic vote percentage] than will those with a [White racial majority].
 :::
 
-The data frame **counties** contains the nominal variable **racial_majority**, stored as a character variable, which takes the values "White Majority," "Black Majority," "Hispanic Majority," and "Other/No Majority." It also contains the interval variable **dem2p_percent**, the Democratic candidate's share of the two-party presidential vote in the county in 2016 (as a percent), stored as a numeric variable. Neither variable has any missing values, so summaries computed from them describe all 3,112 counties.
+The data frame **counties** contains the nominal variable **racial_majority**, stored as a character variable, which takes the values "White Majority," "Black Majority," "Hispanic Majority," and "Other/No Majority." It also contains the interval variable **dem2p_percent**, the Democratic candidate's percentage of the two-party presidential vote in the county in 2016 (as a percent), stored as a numeric variable. Neither variable has any missing values, so summaries computed from them describe all 3,112 counties.
 
-As in the previous example, we start with the general claim that the population means differ across all four categories, then sharpen to the specific comparison the hypothesis actually makes: Black Majority counties against White Majority counties.
+As in the previous example, the ANOVA asks whether the true means differ across all four categories, and the difference-of-means test asks a different question, comparing the two groups the hypothesis names: Black Majority counties against White Majority counties.
 
 ### Testing the General Claim
 
 #### Step 1: State the Null Hypothesis
 
 $$H_0: \mu_{White}=\mu_{Black}=\mu_{Hispanic}=\mu_{Other}$$
-where $\mu$ is the mean Democratic vote percentage in the population.
+where $\mu$ is the true mean Democratic vote percentage.
 
 #### Step 2: State the Alternative Hypothesis
 
-$$H_A: \text{at least one population mean differs from the others}$$
+$$H_A: \text{at least one true mean differs from the others}$$
 
 #### Step 3: Run the Test
 
-The comparison of group means in Tutorial 8 showed that Black Majority counties had a noticeably higher mean Democratic vote percentage than White Majority counties. Now we test whether a difference that large across all four categories would be surprising if the population means were actually equal.
+Black Majority counties have a much higher mean Democratic vote percentage than White Majority counties. The ANOVA tests whether differences that large across all four categories would be surprising if the true means were equal.
 
 **Practice 6: Add the ANOVA for racial majority**
 
-Fill in the explanatory variable on the right side of the tilde. Two hints are available. Click "Submit Answer" to check your work.
+Complete the code. Two hints are available. Click "Submit Answer" to check your work.
 
 ```{r anova-dem2p-by-racialmajority, exercise=TRUE, exercise.cap="Practice 6"}
 oneway.test(dem2p_percent ~ ___, data = counties)
@@ -462,7 +462,7 @@ grade_this({
   if (!grepl("dem2p_percent\\s*~\\s*racial_majority", code_no_comments)) {
     fail("The outcome goes on the left of the tilde and the explanatory variable on the right. Which variable defines the groups this test compares?")
   }
-  if (!grepl("data\\s*=\\s*counties", code_no_comments)) {
+  if (!grepl("\\bdata\\s*=\\s*counties\\s*[,)]", code_no_comments, perl = TRUE)) {
     fail("Set `data = counties`.")
   }
 
@@ -492,33 +492,38 @@ grade_this({
 
 #### Steps 4 and 5: Find the p-value, Decide, and Report the Result
 
-**Apply 7: Diagnose what a four-group ANOVA leaves open**
+**Apply 7: Interpret the ANOVA for racial majority**
 
 ```{r quiz-dem2p-general-result, echo=FALSE}
-question("Find the p-value in your output. What does this result tell us?",
+question("What does the ANOVA result tell us?",
   correct = "Right. A significant F says the means differ somewhere, and no more.",
   answer("We reject the null --- evidence that the four means are not all equal --- but not which groups differ, or how",
          correct = TRUE,
-         message = "This ANOVA pooled four racial-majority categories, and F is a single ratio built from all of them, so a large value can arise many ways. It could come from Black Majority counties standing apart, as the hypothesis predicts --- or from Hispanic Majority and Other/No Majority counties differing from each other, or from any mixture. The one p-value cannot separate these, because every group fed into it. Reading the group means will show you where the action is; the t-test is what weighs evidence for a claim about one specific pair."),
+         message = "The ANOVA asks one question about all four categories at once: are their true means all equal? Rejecting the null answers no, but many different patterns lead to that answer. Black Majority counties could be far from the rest, as the hypothesis predicts; Hispanic Majority and Other/No Majority counties could differ from each other; or several groups could differ at once. The F-statistic and its p-value summarize all four groups together, so they cannot tell you which of these patterns produced them. A claim about Black Majority and White Majority counties needs the difference-of-means test on that pair."),
   answer("We fail to reject the null hypothesis --- the p-value is too small to provide reliable evidence of a relationship",
          message = "A very small p-value is stronger evidence against the null, not weaker. A p-value this small leads you to reject the null, not fail to reject it."),
   answer("We reject the null hypothesis, and since the result is highly significant, we can conclude that every racial-majority group mean differs significantly from every other",
-         message = "Rejecting this null says only that the four means are not all alike. It does not say each differs from every other. A significant F is consistent with three groups being nearly identical while one stands apart, and with a good many other arrangements besides."),
+         message = "Rejecting this null says only that the four means are not all alike. It does not say each differs from every other. A significant F is consistent with three groups being nearly identical while the fourth differs from them, and with many other patterns."),
   answer("We reject the null hypothesis, which establishes that Black Majority counties specifically have a higher mean Democratic vote percentage than White Majority counties",
          message = "Two problems. A test never establishes a claim; it gives evidence for or against one. And this test asked whether all four means could be equal, which names neither Black Majority counties nor a direction."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "The hypothesis names two of the four categories. Ask whether one F built from all four can be traced back to any particular pair."
+  try_again = "The hypothesis names two of the four categories. Consider whether a single test of all four categories says anything about that particular pair."
 )
 ```
 
 ### Testing the Directional Claim
 
-The hypothesis is specifically about Black Majority counties compared to White Majority counties --- not about comparing either group to Hispanic Majority or Other/No Majority counties, and not about the four categories generally. To test that directly, we filter the data down to just those two categories before running a two-sample t-test.
+The hypothesis is specifically about Black Majority counties compared to White Majority counties --- not about comparing either group to Hispanic Majority or Other/No Majority counties, and not about the four categories generally. To test that directly, filter the data down to just those two categories, the 102 Black Majority counties and the 2,866 White Majority counties, before running a difference-of-means test.
 
 #### Steps 1 and 2: State the Hypotheses
 
-The null and alternative have been formalized once already. Before building this test, identify the correct `alternative` argument on your own.
+$$H_0: \mu_{Black}=\mu_{White}$$
+where $\mu$ is the true mean Democratic vote percentage.
+
+$$H_A: \mu_{Black} > \mu_{White}$$
+
+Turning that alternative into code depends on which group R treats as first.
 
 **Practice 8: Choose the correct alternative**
 
@@ -527,7 +532,7 @@ question("**racial_majority** is a plain character variable. Which value of `alt
   correct = "Right. Alphabetical order puts Black Majority first, and the hypothesis predicts it higher.",
   answer('`alternative = "greater"`, because R sorts character variables alphabetically and "Black Majority" comes before "White Majority"',
          correct = TRUE,
-         message = "Two things have to line up, and only one of them is in the hypothesis. R decides the group order itself --- alphabetically for a character variable --- so \"Black Majority\" is the first group whatever you intended. The hypothesis then says that first group has the higher mean, and `greater` is how you ask R whether the first mean exceeds the second. Had the categories been named so that White sorted first, the same hypothesis would need `less`. The setting follows R's ordering, not the order the hypothesis names the groups in. The formal statement is $H_0: \\mu_{Black} = \\mu_{White}$ against $H_A: \\mu_{Black} > \\mu_{White}$, where $\\mu$ is the mean Democratic vote percentage in the population."),
+         message = "Two things have to line up, and only one of them is in the hypothesis. R decides the group order itself --- alphabetically for a character variable --- so \"Black Majority\" is the first group whatever you intended. The hypothesis then says that first group has the higher mean, and `greater` is how you ask R whether the first mean exceeds the second. Had the categories been named so that White sorted first, the same hypothesis would need `less`. The setting follows R's ordering, not the order the hypothesis names the groups in. The formal statement is $H_0: \\mu_{Black} = \\mu_{White}$ against $H_A: \\mu_{Black} > \\mu_{White}$, where $\\mu$ is the true mean Democratic vote percentage."),
   answer('`alternative = "less"`, because R sorts character variables alphabetically and "Black Majority" comes before "White Majority"',
          message = 'The alphabetical ordering is right --- "Black Majority" does sort first. But the hypothesis predicts Black Majority counties have a *higher* mean Democratic vote percentage, not a lower one. `alternative = "less"` would test the wrong direction.'),
   answer('`alternative = "greater"`, because Black Majority counties have more Democratic voters and therefore go first in the formula',
@@ -542,11 +547,9 @@ question("**racial_majority** is a plain character variable. Which value of `alt
 
 #### Step 3: Run the Test
 
-The ANOVA provided statistically significant evidence that the means are not all equal across the four racial majority categories. Now we test the specific directional claim the hypothesis makes: that Black Majority counties have a higher mean Democratic vote percentage than White Majority counties.
+**Practice 9: Build the difference-of-means test for racial majority**
 
-**Practice 9: Build the two-sample t-test for racial majority**
-
-Filter the data down to just the two categories the hypothesis compares, then run the t-test with the correct outcome, grouping variable, and direction. When filtering on a character variable, the category labels must be quoted inside `c()`. You can name the filtered data frame anything you like. Three hints are available. Click "Submit Answer" to check your work.
+Filter the data down to just the two categories the hypothesis compares, then run the test with the correct outcome, grouping variable, and direction. When filtering on a character variable, the category labels must be quoted inside `c()`. You can name the filtered data frame anything you like. Three hints are available. Click "Submit Answer" to check your work.
 
 ```{r ttest-dem2p-black-white, exercise=TRUE, exercise.cap="Practice 9"}
 
@@ -561,7 +564,7 @@ Filter the data down to just the two categories the hypothesis compares, then ru
 
 ```{r ttest-dem2p-black-white-hint-2}
 # Hint 2 of 3
-# The structure mirrors the urban/rural t-test in the previous
+# The structure mirrors the urban/rural test in the previous
 # example: filter() down to the two categories the hypothesis
 # compares, then run t.test() with the outcome on the left of
 # the tilde and the grouping variable on the right. Check the
@@ -595,13 +598,16 @@ grade_this({
     fail('The other category the hypothesis names is missing from your filter.')
   }
   if (!grepl("t\\.test\\s*\\(", code_no_comments)) {
-    fail("Use `t.test()` to run the two-sample t-test.")
+    fail("Use `t.test()` to run the difference-of-means test.")
   }
   if (!grepl("dem2p_percent\\s*~\\s*racial_majority", code_no_comments)) {
     fail("The formula puts the outcome on the left of the tilde and the grouping variable on the right.")
   }
+  if (grepl("alternative\\s*=\\s*['\"]less['\"]", code_no_comments)) {
+    fail('`alternative = "less"` tests whether the first group\'s mean is lower than the second\'s. R sorts a character variable alphabetically, so "Black Majority" is the first group, and the hypothesis predicts that group has the higher mean. This tests the opposite direction.')
+  }
   if (!grepl("alternative\\s*=\\s*['\"]greater['\"]", code_no_comments)) {
-    fail('The hypothesis predicts which of the two groups has the higher mean. Set `alternative =` to test that direction rather than a two-sided difference.')
+    fail('The hypothesis predicts which of the two groups has the higher mean. Set `alternative =` to test that direction rather than a two-tailed difference.')
   }
 
   expected_data <- counties %>%
@@ -635,36 +641,34 @@ grade_this({
 
 #### Steps 4 and 5: Find the p-value, Decide, and Report the Result
 
-**Apply 10: Read the confidence interval**
-
-Find the p-value and the sample estimates in your output before answering.
+**Apply 10: What the confidence interval says about the hypothesis**
 
 ```{r quiz-dem2p-directional-result, echo=FALSE}
-question("The t-test output reports a 95% confidence interval of (32.09, Inf) for the difference in means (Black Majority minus White Majority). What does this interval tell us?",
-  correct = "Right. The interval excludes 0, agreeing with the p-value.",
-  answer("It excludes 0, evidence that the population mean difference is positive",
+question("What does the confidence interval tell you about the hypothesis that Black Majority counties have a higher mean Democratic vote percentage than White Majority counties?",
+  correct = "Right. The interval excludes 0 and shows how large the difference is.",
+  answer("It supports the hypothesis: every value in the confidence interval for the true difference is above 0, beginning at about 32 percentage points",
          correct = TRUE,
-         message = "The calculated bound is 32.09, so at this confidence level a difference of zero --- or anything below about 32 percentage points --- is not consistent with these data. The p-value said the same thing: below .001, so we rejected the null. That is not a coincidence, and it is not a second opinion. For a matched pair --- same significance level, same one- or two-tailed specification --- a 95% interval excludes the null value exactly when the p-value falls below .05. They are one statement in two forms, so if you ever find them disagreeing, something is mismatched. The Inf is not a result; it is R declining to estimate a side the test never asked about."),
-  answer("The true mean Democratic vote percentage in Black Majority counties falls between 32.09% and infinity",
-         message = "The interval is for the difference in means between the two groups, not for the mean of Black Majority counties alone. A 95% confidence interval for the difference tells us the plausible range of values for μ_Black minus μ_White, not for μ_Black by itself."),
-  answer("The interval is unreliable because one bound is Inf --- a valid confidence interval should have two finite bounds",
-         message = "For a one-tailed test, R fixes one bound at the theoretical extreme rather than estimating it from the data. For a difference in means, that extreme is Inf (no finite upper limit exists for a mean difference). This is expected and correct, not a sign of an error."),
-  answer("We cannot interpret this interval because it does not exclude 0",
-         message = "The interval (32.09, Inf) excludes 0 entirely --- 0 falls below the lower bound of 32.09. An interval that excludes the null value of 0 points to the same conclusion as rejecting the null hypothesis, and this one does."),
+         message = "The interval runs from 32.09 to Inf, so every value in the confidence interval for the true difference, Black Majority minus White Majority, is positive. That agrees with the p-value, which is below 0.001. For a t-test and its interval with the same confidence level and the same one- or two-tailed specification, a 95% interval excludes 0 exactly when the p-value falls below 0.05. The interval also shows something the p-value does not: the plausible differences are large, beginning at about 32 percentage points. The Inf is not an estimate: for a one-tailed test, R does not calculate a bound in that direction and prints Inf in its place."),
+  answer("It supports the hypothesis only weakly, because the upper bound is Inf, so the difference could be anything from 32 percentage points to an unlimited amount",
+         message = "The Inf is not an estimate: for a one-tailed test, R does not calculate a bound in that direction and prints Inf in its place. The calculated lower bound is what matters for a hypothesis that predicts a higher mean, and it is far above 0."),
+  answer("It shows that the true mean Democratic vote percentage in Black Majority counties is at least 32 percent, which is the prediction the hypothesis makes",
+         message = "The interval is for the difference between the two groups' true means, Black Majority minus White Majority, not for the Black Majority mean by itself."),
+  answer("It says nothing about the hypothesis, because the decision to reject the null hypothesis comes from the p-value, not from a confidence interval",
+         message = "A confidence interval and its matching test reach the same conclusion. This interval excludes 0, so it supports the same conclusion as rejecting the null hypothesis, and it also shows how large the difference is."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "For a one-tailed test, R fixes one bound at a theoretical extreme rather than estimating it. Which bound matters for the conclusion, and does the interval exclude 0?"
+  try_again = "Find the interval's calculated bound. Is every value in the interval above 0, and what difference does the interval measure?"
 )
 ```
 
 ## Is Democracy Associated with Economic Development?
 
-The democracy and GDP example from Tutorial 8 showed a clear pattern at the extremes --- Full Democracies averaged far higher GDP per capita than Authoritarian regimes --- but the middle categories complicated the picture. The argument ran through accountability: a leader who can be removed for poor economic performance has reason to protect contracts and let markets function, while one who cannot faces no such discipline. Tutorial 8 also noted that wealthy societies are more likely to become democracies in the first place, so a difference in means is consistent with the arrow running either way --- which a test cannot settle either. What it can settle is whether the means could plausibly all be equal across the four regime types, and then whether the specific directional contrast the hypothesis predicts holds up.
+A comparison of mean GDP per capita across regime types shows a clear pattern at the extremes --- Full Democracies average far higher GDP per capita than Authoritarian regimes --- but the middle categories complicate the picture. The argument runs through accountability: a leader who can be removed for poor economic performance has reason to protect contracts and let markets function, while one who cannot faces no such pressure. Wealthy societies are also more likely to become democracies in the first place, so a difference in means is consistent with democracy producing wealth or with wealth producing democracy, and a test cannot settle which. What a test can evaluate is the strength of the evidence that the true means differ across the four regime types, and that the specific contrast the hypothesis predicts holds.
 
-The hypothesis, unchanged from Tutorial 8:
+The hypothesis:
 
 ::: {.hypothesis}
-In a comparison of [countries], those that [are more democratic] will have [higher GDP per capita] than will those that are [less democratic].
+In a comparison of [countries], those that [are more democratic] will tend to have [higher levels of economic development] than will those that are [less democratic].
 :::
 
 The data frame **world** contains the ordinal variable **dem_level4**, stored as a factor variable, which takes the values "Full Democ," "Part Democ," "Hybrid," and "Authoritarian," ordered from most to least democratic. It also contains the interval variable **gdppcap08**, GDP per capita in 2008 (World Bank), measured in 2008 US dollars, stored as a numeric variable. Every country has a recorded regime type, while **gdppcap08** is missing for 15 countries, so any summary you compute from it describes the 152 countries with a recorded value rather than all 167 in the data. Narrowing to the two end categories leaves 24 Full Democracies and 52 Authoritarian regimes, and **gdppcap08** is recorded for 23 and 45 of them respectively --- so 68 of those 76 countries enter the test.
@@ -674,15 +678,15 @@ The data frame **world** contains the ordinal variable **dem_level4**, stored as
 #### Step 1: State the Null Hypothesis
 
 $$H_0: \mu_{Full Democ}=\mu_{Part Democ}=\mu_{Hybrid}=\mu_{Authoritarian}$$
-where $\mu$ is the mean GDP per capita in the population.
+where $\mu$ is the true mean GDP per capita.
 
 #### Step 2: State the Alternative Hypothesis
 
-$$H_A: \text{at least one population mean differs from the others}$$
+$$H_A: \text{at least one true mean differs from the others}$$
 
 #### Step 3: Run the Test
 
-Tutorial 8 found that Full Democracies had a much higher mean GDP per capita than Authoritarian regimes, but the means table alone could not tell us whether a gap that large would be unlikely if the population means were truly all equal. Now we test whether the population means could plausibly all be equal across all four regime types.
+A comparison of means cannot tell us whether differences that large would be unlikely if the true means were all equal. The ANOVA tests that across all four regime types.
 
 **Practice 11: Build the ANOVA for democracy level**
 
@@ -695,7 +699,7 @@ Write the full `oneway.test()` call from scratch. Three hints are available. Cli
 ```{r anova-gdp-by-demlevel-hint-1}
 # Hint 1 of 3
 # This test treats all four regime types at once, asking
-# whether the population means could plausibly all be equal.
+# whether the true means could plausibly all be equal.
 # Which variable is the outcome you are averaging, and which
 # variable defines the groups?
 ```
@@ -724,7 +728,7 @@ grade_this({
   if (!grepl("gdppcap08\\s*~\\s*dem_level4", code_no_comments)) {
     fail("The outcome goes on the left of the tilde and the explanatory variable on the right. Which of the two is the quantity whose mean might differ?")
   }
-  if (!grepl("data\\s*=\\s*world", code_no_comments)) {
+  if (!grepl("\\bdata\\s*=\\s*world\\s*[,)]", code_no_comments, perl = TRUE)) {
     fail("Set `data = world`.")
   }
 
@@ -754,61 +758,57 @@ grade_this({
 
 #### Steps 4 and 5: Find the p-value, Decide, and Report the Result
 
-**Apply 12: Interpret an ordering hypothesis**
+**Apply 12: Interpret the ANOVA for democracy level**
 
 ```{r quiz-gdp-general-result, echo=FALSE}
-question("Find the p-value in your output. What does this result tell us?",
+question("The hypothesis predicts that more democratic countries tend to have higher levels of economic development. What does the ANOVA result tell us about that prediction?",
   correct = "Right. Somewhere among the four, but the test does not say where.",
   answer("We reject the null --- at least one regime-type mean differs, but not which or how",
          correct = TRUE,
-         message = "This is the third time the same limitation has come up, and here it bites hardest: the hypothesis predicts an *ordering* across all four regime types, and a single F cannot speak to an ordering at all. It could be large because Full Democracies stand apart from the other three, or because Authoritarian regimes sit far below, or because the middle two differ from each other. Rejecting the null rules out the possibility that all four means are equal, and that is the whole of it. Anything more specific --- including the direction the hypothesis names --- takes a test aimed at particular groups."),
+         message = "The hypothesis predicts an ordering across all four regime types, and the ANOVA cannot test an ordering. Its null hypothesis is that all four true means are equal, so rejecting it says only that they are not. The same result could come from Full Democracies having a much higher mean than the other three, from Authoritarian regimes having a much lower mean than the other three, or from the two middle categories differing from each other. To test a claim about particular groups, such as whether Full Democracies have a higher mean than Authoritarian regimes, use a difference-of-means test on those two groups."),
   answer("We fail to reject the null hypothesis --- the p-value is too small to provide reliable evidence of a relationship",
          message = "A very small p-value is stronger evidence against the null, not weaker. A p-value this small leads you to reject the null hypothesis, not fail to reject it."),
   answer("We reject the null hypothesis, which establishes that Full Democracies have significantly higher GDP per capita than Authoritarian regimes",
          message = "Two problems. A test never establishes a claim; it gives evidence for or against one. And this test asked whether all four means could be equal, which names neither Full Democracies nor a direction."),
-  answer("We reject the null hypothesis, which provides evidence that GDP per capita rises monotonically with democracy level",
-         message = "A monotonic ordering across all four regime types is exactly the kind of specific directional claim the ANOVA p-value cannot evaluate. It tests whether all four means are equal --- it cannot tell us whether the means increase steadily from Authoritarian through to Full Democracy."),
+  answer("We reject the null hypothesis, which provides evidence that mean GDP per capita is higher in each regime type than in the next less democratic one",
+         message = "That is a claim about the order of all four means, and the ANOVA does not test an order. It tests only whether all four true means are equal, so rejecting it does not tell you whether the means increase from Authoritarian regimes to Full Democracies."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "Find the p-value and compare it to .05. Then ask: what exactly does the null hypothesis of a one-way ANOVA state, and what does rejecting it tell you --- and not tell you?"
+  try_again = "Find the p-value and compare it to 0.05. Then consider what rejecting the claim that all four true means are equal does and does not tell you about the ordering of the categories."
 )
 ```
 
 ### Testing the Directional Claim
 
-The hypothesis makes a broad prediction about the ordering of all four democracy categories. A two-sample t-test cannot evaluate that complete ordering --- it compares exactly two groups. Here we test one focused implication of the hypothesis: whether countries at the most democratic end of the scale have higher mean GDP per capita than countries at the least democratic end. That is a particularly clear implication of the broader hypothesis and one we can test directly with the two-sample t-test.
+The hypothesis makes a broad prediction about the ordering of all four democracy categories. A difference-of-means test cannot evaluate that complete ordering --- it compares exactly two groups. Here we test one focused implication of the hypothesis: whether countries at the most democratic end of the scale have higher mean GDP per capita than countries at the least democratic end. That is a particularly clear implication of the broader hypothesis and one we can test directly with a difference-of-means test.
 
 #### Steps 1 and 2: State the Hypotheses
-
-This time, identify the complete null and alternative hypothesis pair before building the test.
 
 **Practice 13: State the hypotheses**
 
 ```{r quiz-gdp-hypotheses, echo=FALSE}
-question("Given that \"Full Democ\" comes before \"Authoritarian\" in R's ordering of **dem_level4**, which pair of hypotheses correctly formalizes the directional claim?",
+question("Which pair of hypotheses correctly formalizes the directional claim, with Full Democracies listed first?",
   correct = "Right. Equal means in the null, the predicted direction in the alternative.",
   answer("$H_0: \\mu_{Full Democ} = \\mu_{Authoritarian}$ and $H_A: \\mu_{Full Democ} > \\mu_{Authoritarian}$",
          correct = TRUE,
-         message = "The null is the no-difference baseline --- the two population means are equal --- and the alternative carries the prediction, that Full Democracies have the higher mean GDP per capita. Both are written with $\\mu$, the population mean, because both are claims about the population rather than about the 152 countries with a recorded value. Notice the stem had to tell you which group R puts first: **dem_level4** is a factor whose levels run from most to least democratic, so R's ordering follows the levels rather than the alphabet --- unlike **racial_majority**, which is a plain character variable. Which group comes first decides whether the alternative uses $>$ or $<$."),
+         message = "The null is the no-difference baseline --- the two true means are equal --- and the alternative states the prediction, that Full Democracies have the higher mean GDP per capita. Both are written with $\\mu$, the true mean, because both are claims about the process that produced the data rather than about the means observed in these countries. R's ordering of the groups does not enter the hypotheses; it matters in the next step, when you choose the `alternative` argument. **dem_level4** is a factor whose levels run from most to least democratic, so R puts Full Democ first."),
   answer("$H_0: \\mu_{Full Democ} = \\mu_{Authoritarian}$ and $H_A: \\mu_{Full Democ} < \\mu_{Authoritarian}$",
          message = "The null is right, but the alternative points in the wrong direction. The hypothesis predicts Full Democracies have *higher* GDP per capita than Authoritarian regimes, so the alternative should use $>$, not $<$."),
   answer("$H_0: \\mu_{Full Democ} = \\mu_{Authoritarian}$ and $H_A: \\mu_{Full Democ} \\neq \\mu_{Authoritarian}$",
-         message = "The null is right, but a two-sided alternative does not capture the directional prediction the hypothesis makes. The hypothesis specifically predicts Full Democracies are richer --- that is a one-tailed claim."),
+         message = "The null is right, but a two-tailed alternative does not capture the directional prediction the hypothesis makes. The hypothesis specifically predicts Full Democracies are richer --- that is a one-tailed claim."),
   answer("$H_0: \\mu_{Full Democ} > \\mu_{Authoritarian}$ and $H_A: \\mu_{Full Democ} = \\mu_{Authoritarian}$",
-         message = "The null and alternative are reversed. In the hypothesis-testing framework used in this course, the null is the no-difference baseline --- equal population means --- and the alternative expresses the directional prediction we are testing."),
+         message = "The null and alternative are reversed. In the hypothesis-testing framework used in these tutorials, the null is the no-difference baseline --- equal true means --- and the alternative expresses the directional prediction we are testing."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "For the tests in this tutorial, what does the null hypothesis say about the two population means? Then check which direction the hypothesis predicts, given that Full Democ comes first."
+  try_again = "For the tests in this tutorial, what does the null hypothesis say about the two true means? Then check which direction the hypothesis predicts for Full Democracies."
 )
 ```
 
 #### Step 3: Run the Test
 
-The ANOVA provides evidence that the means are not all equal across the four regime types. The variable description above tells us that **dem_level4**'s factor levels run from most to least democratic --- so "Full Democ" comes before "Authoritarian" in R's ordering, and the difference R computes is Full Democ minus Authoritarian. The hypothesis predicts that difference is positive, so `alternative = "greater"` is the correct choice.
+**Practice 14: Build the difference-of-means test for democracy level**
 
-**Practice 14: Build the two-sample t-test for democracy level**
-
-Filter the data to the two categories at opposite ends of the democracy scale, then run the t-test with the correct outcome, grouping variable, and direction. Three hints are available. Click "Submit Answer" to check your work.
+Filter the data to the two categories at opposite ends of the democracy scale, then run the test with the correct outcome, grouping variable, and direction. Three hints are available. Click "Submit Answer" to check your work.
 
 ```{r ttest-gdp-fulldemoc-authoritarian, exercise=TRUE, exercise.cap="Practice 14"}
 
@@ -858,13 +858,16 @@ grade_this({
     fail('The other category at the ends of the democracy scale is missing from your filter.')
   }
   if (!grepl("t\\.test\\s*\\(", code_no_comments)) {
-    fail("Use `t.test()` to run the two-sample t-test.")
+    fail("Use `t.test()` to run the difference-of-means test.")
   }
   if (!grepl("gdppcap08\\s*~\\s*dem_level4", code_no_comments)) {
     fail("The formula puts the outcome on the left of the tilde and the grouping variable on the right.")
   }
+  if (grepl("alternative\\s*=\\s*['\"]less['\"]", code_no_comments)) {
+    fail('`alternative = "less"` tests whether the first group\'s mean is lower than the second\'s. "Full Democ" is the first level of **dem_level4**, so it is the first group, and the hypothesis predicts that group has the higher mean. This tests the opposite direction.')
+  }
   if (!grepl("alternative\\s*=\\s*['\"]greater['\"]", code_no_comments)) {
-    fail('The hypothesis predicts which of the two groups has the higher mean. Set `alternative =` to test that direction rather than a two-sided difference.')
+    fail('The hypothesis predicts which of the two groups has the higher mean. Set `alternative =` to test that direction rather than a two-tailed difference.')
   }
 
   expected_data <- world %>%
@@ -900,74 +903,184 @@ grade_this({
 
 **Apply 15: Weigh the evidence for the democracy hypothesis**
 
-Find the p-value and the sample estimates in your output before answering.
-
 ```{r quiz-gdp-directional-result, echo=FALSE}
-question("The t-test result is statistically significant (t = 7.0635, p < .001), with Full Democracies averaging \\$35,891 in GDP per capita compared to \\$9,412 for Authoritarian regimes. Which conclusion is best supported by this result combined with the ANOVA?",
+question("What do this test and the ANOVA together tell you about the hypothesis that more democratic countries tend to have higher levels of economic development than less democratic countries?",
   correct = "Right. One implication of the hypothesis, tested; the rest untouched.",
-  answer("The endpoint comparison supports one focused implication of the broader hypothesis",
+  answer("Statistically significant evidence that Full Democracies have the higher true mean, supporting the hypothesis at its endpoints but not testing the middle categories",
          correct = TRUE,
-         message = "\\$35,891 against \\$9,412 is a very large gap, and at p < .001 it would be most unlikely if the two population means were equal. But look at what was compared: two of four categories, the endpoints. The hypothesis predicted an ordering across all four, and the two middle categories took no part in this test --- Part Democracies and Hybrid regimes could sit anywhere relative to each other and nothing here would notice. That is not a flaw in the test; it is what a two-sample test is. The honest report is that the sharpest implication of the hypothesis holds, and the rest of the ordering is untested."),
+         message = "In your output, Full Democracies average \\$35,891 and Authoritarian regimes \\$9,412, with p < 0.001: a gap at least that large would be very unlikely if the two true means were equal. The ANOVA added that the four means are not all equal. But the hypothesis predicts an ordering across all four regime types, and the two middle categories took no part in this test: the result would be the same whatever the order of Part Democracies and Hybrid regimes. That is not a flaw in the test; a difference-of-means test compares two groups. The result supports the hypothesis's clearest implication and leaves the rest of the ordering untested."),
+  answer("The data do not provide sufficient evidence for the hypothesis, because the p-value of 3.465 is far above 0.05",
+         message = "R prints the p-value as 3.465e-09, which is scientific notation for 3.465 × 10<sup>−9</sup>, or 0.000000003465. Report it as p < 0.001: it is far below 0.05."),
   answer("More democratic countries have significantly higher GDP per capita than less democratic countries, fully establishing the hypothesis",
-         message = "The t-test compared only the two endpoint categories --- Full Democracies and Authoritarian regimes. That result supports one focused implication of the hypothesis, but it does not establish the complete ordering across all four regime types. For example, it is consistent with Hybrid regimes having higher GDP than Partial Democracies, which would contradict the overall ordering the hypothesis predicts."),
-  answer("The result is only meaningful if all four regime-type comparisons are individually significant",
-         message = "Testing every pairwise comparison is not required to learn something meaningful from the hypothesis. The ANOVA provides evidence that not all group means are equal; the targeted t-test evaluated the clearest endpoint implication of the hypothesis. Together they provide evidence for that focused implication, while leaving the complete ordering of all four categories unresolved."),
+         message = "The difference-of-means test compared only the two endpoint categories --- Full Democracies and Authoritarian regimes. That result supports one focused implication of the hypothesis, but it does not establish the complete ordering across all four regime types. For example, it is consistent with Hybrid regimes having higher GDP than Part Democracies, which would contradict the overall ordering the hypothesis predicts."),
   answer("The result provides evidence only that Full Democracies and Authoritarian regimes differ --- the hypothesis is fully tested only once all four regime types are compared pairwise",
          message = "The first half is right and the second overstates. A significant endpoint comparison is real evidence for the hypothesis, not a preliminary to be discounted until every pair is tested. What it does not do is establish the full ordering --- so the result is neither the whole hypothesis nor nothing."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "The hypothesis predicts a full ordering across all four categories. The t-test compared only two. What does the significant result support, and what does it leave open?"
+  try_again = "What do the p-value and the group means in your output show, and which categories did the test compare?"
 )
 ```
 
-## The One-Sample t-Test
+### Testing Democracies Against Nondemocracies
 
-Every test in this tutorial so far has asked whether a categorical and an interval variable are related, or whether two groups differ. A different kind of question asks whether a single sample mean differs from some fixed, hypothesized value --- no second variable involved at all. That is what a [one-sample t-test]{.important-text} does. For example, we might ask whether the average county-level Democratic vote percentage --- the same **dem2p_percent** variable from the second example --- differs from 50%. A value of 50% represents an evenly split two-party vote; testing against it tells us whether the typical county leaned Democratic or Republican on average in 2016.
+The endpoint test left out the 52 Part Democracies and 39 Hybrid regimes. Another implication of the hypothesis uses every country: if more democratic countries tend to have higher levels of economic development, then democracies as a group should have a higher mean GDP per capita than nondemocracies. Treating Full and Part Democracies as democracies, and Hybrid and Authoritarian regimes as nondemocracies, is a measurement decision: it is one reasonable way to divide the four regime types into two groups, and a different division would test a different implication. **dem_level4** has no missing values, so every one of the 167 countries can be placed in one of the two groups. Neither group is a category of **dem_level4**, so `filter()` cannot produce them. Filtering keeps or drops categories; it cannot join two categories into one group. The groups have to be built as a new variable.
 
-The other tests in this tutorial rest on treating the observed cases as realizations of a broader process. This one is built differently, and the contrast is worth seeing. Here the full **counties** data serve as a *population*, and we draw a simple random sample of 150 counties from it. The code below fixes that sample so everyone works from the same 150 counties --- reading it is enough, and nothing later depends on writing it yourself.
-
-```{r ttest-onesample-draw, eval=FALSE}
-set.seed(2026)
-county_sample_t <- counties[sample(nrow(counties), 150), ]
-```
-
-Because the full data happen to be available, we could compute the population mean directly. We sample deliberately so you can see a one-sample t-test doing the job it was designed for: using a sample mean to learn about a population mean you do not know. That is the sampling logic Tutorial 10 develops, now driving an actual test.
-
-We use the same `t.test()` function, but with a different call structure than the formula notation used in the two-sample tests above. Instead of `outcome ~ group`, we supply the variable directly using `data$variable` notation, and use `mu` to specify the hypothesized population mean we are comparing against. There is no `data =` argument here --- the variable is passed in directly.
+[Recoding]{.important-text} gives each case of a variable a new value based on the value it already has. Combining categories is one kind of recoding. It is a decision about what the variable measures, so it should follow from the hypothesis. You store the result as a new variable, created the way Tutorial 2 showed, with `$` and `<-`, and you give it a name of its own rather than storing it over the original variable, so that you can check the new variable against the original. This tutorial uses the `case_when()` function from the [dplyr]{.package-name} package. Each of its arguments is a rule written as a condition, a tilde `~`, and a value: every case for which the condition is TRUE receives that value. The rules are listed one after another, separated by commas, and they have no argument names. Each condition here uses `%in%`, the operator you used with `filter()`: it asks whether each value equals any one of the categories listed inside `c()`. A case that matches none of the rules receives NA.
 
 **Example code:**
 
-```{r ttest-onesample-template, exercise=FALSE, eval=FALSE}
-t.test(yourdata$variable, mu = hypothesized_mean)
+```{r recode-template, exercise=FALSE, eval=FALSE}
+yourdata$new_variable <- case_when(
+  yourdata$old_variable %in% c("category 1", "category 2") ~ "first group",
+  yourdata$old_variable %in% c("category 3", "category 4") ~ "second group")
 ```
 
-### Step 1: State the Null Hypothesis
+Check every recoding before you use it. The `table()` function counts the cases in each combination of the variables you give it, with the first variable's categories down the rows and the second's across the columns. Its variables are listed in order, without argument names. The argument `useNA = "ifany"` adds a row or column for missing values whenever there are any. Give `table()` the original variable first and the new one second, then read each row: every original category should appear in exactly one column, and no country should appear in an NA column. A category misspelled in a rule, such as "Part democ", produces no error. No country matches that rule, so the Part Democracies match none of the rules and receive NA, and only the NA column shows the mistake. Without `useNA = "ifany"`, `table()` leaves that column out, and the check would look complete. Use `table()` for checking a recoding; to describe a variable, use the frequency tables you built with `group_by()` and `summarise()`.
 
-$H_0: \mu = 50$, where $\mu$ is the mean Democratic vote percentage across all U.S. counties --- an evenly split two-party vote.
+**Practice 16: Recode democracy level into two groups**
 
-### Step 2: State the Alternative Hypothesis
+Complete the code to create **democracy2**, which gives countries whose **dem_level4** value is "Full Democ" or "Part Democ" the value "Democracy" and countries whose value is "Hybrid" or "Authoritarian" the value "Nondemocracy", and then check it with `table()`. Two hints are available. Click "Submit Answer" to check your work.
 
-$H_A: \mu \ne 50$, the population mean differing from an even split in either direction.
-
-### Step 3: Run the Test
-
-**Run and observe 16: A one-sample t-test**
-
-```{r ttest-onesample-dem2p, exercise=TRUE, exercise.cap="Run and observe 16"}
-t.test(county_sample_t$dem2p_percent, mu = 50)
+```{r recode-democracy2, exercise=TRUE, exercise.cap="Practice 16"}
+world$democracy2 <- case_when(world$dem_level4 %in% ___ ~ ___,
+                              world$dem_level4 %in% ___ ~ ___)
+table(___, ___, useNA = "ifany")
 ```
 
-### Steps 4 and 5: Find the p-value, Decide, and Report the Result
+```{r recode-democracy2-hint-1}
+# Hint 1 of 2
+# Each rule names a list of categories and the value they
+# receive. Write each list inside c(), with each category
+# spelled exactly as the data store it and in quotation
+# marks; between them, the two lists must name all four
+# categories of dem_level4. To check the result, give
+# table() the original variable first and the new one second.
+```
 
-The sample mean is 33.07%, well below the hypothesized value of 50% (t = -14.109, df = 149, p < .001), so we reject the null hypothesis: the mean county-level Democratic vote percentage differs significantly from an even two-party split. The average county in 2016 leaned Republican, not Democratic. That conclusion makes sense given the geography of American politics: Democratic support is concentrated in a relatively small number of densely populated urban counties, while most of the nation's 3,112 counties are smaller and more Republican-leaning.
+```{r recode-democracy2-hint-2}
+# Hint 2 of 2
+# The first rule is
+# world$dem_level4 %in% c("Full Democ", "Part Democ") ~ "Democracy"
+# The second lists "Hybrid" and "Authoritarian" and gives
+# them "Nondemocracy".
+# The check is table(world$dem_level4, world$democracy2, useNA = "ifany").
+```
 
-The output's 95% confidence interval, (30.70, 35.44), gives the same answer a different way: since it excludes the hypothesized value of 50 entirely, it points to the same conclusion as the p-value --- and because this test is two-tailed, both bounds here are calculated from the data rather than fixed at a theoretical extreme.
+```{r recode-democracy2-error-check}
+grade_this({
+  err <- if (exists(".error") && inherits(.error, "condition")) .error else .result
+  msg <- if (inherits(err, "condition")) conditionMessage(err) else ""
+  code <- paste(.user_code, collapse = "\n")
+  if (!grepl("world\\$democracy2\\s*<-", code)) {
+    fail("Store the result of `case_when()` as a new variable: begin the first line with `world$democracy2 <-`. Without it the new variable does not exist, so `table()` has nothing to count.")
+  }
+  if (grepl("two-sided formula", msg)) {
+    fail("Each rule needs a tilde `~` between its condition and its value, as in `world$dem_level4 %in% c(\"Full Democ\", \"Part Democ\") ~ \"Democracy\"`.")
+  }
+  if (grepl("replacement has 0 rows|must be a logical vector", msg)) {
+    fail("A condition names a variable that **world** does not contain. Check the spelling of **dem_level4** in each rule.")
+  }
+  fn <- regmatches(msg, regexec('could not find function "([^"]+)"', msg))[[1]]
+  if (length(fn) == 2) {
+    fail(paste0("R does not recognize the function `", fn[2], "()`. Check its spelling: the function is `case_when()`, with an underscore."))
+  }
+  obj <- regmatches(msg, regexec("object '([^']+)' not found", msg))[[1]]
+  if (length(obj) == 2) {
+    fail(paste0("R cannot find anything called `", obj[2], "`. If it is meant as a category or a value, put it inside quotation marks. Otherwise, check its spelling and capitalization."))
+  }
+  fail(paste0("Your code stopped with an error, so it could not be checked. R's message was: ", msg, ". Common causes are a missing comma between rules or unmatched parentheses."))
+})
+```
 
-Because the full county data happen to be available, we can check what the sample was estimating: across all 3,112 counties the mean is 33.34%. The sample of 150 gave 33.07%, and the interval built from it contains the population value. In the ordinary case that value is unknown, and the sample mean, the confidence interval and the test are the evidence you have, which is why the point estimate is normally reported together with its uncertainty.
+```{r recode-democracy2-check}
+grade_this({
+  code <- paste(.user_code, collapse = "\n")
+  code_no_comments <- gsub('("(?:\\\\.|[^"\\\\])*")|#[^\r\n]*', "\\1", code, perl = TRUE)
+
+  if (!grepl("case_when\\s*\\(", code_no_comments)) {
+    fail("Use `case_when()` to create the new variable.")
+  }
+  if (!grepl("world\\$democracy2\\s*<-\\s*case_when", code_no_comments)) {
+    fail("Store the result as a new variable in the data frame: begin the first line with `world$democracy2 <-`.")
+  }
+  if (grepl("TRUE\\s*~", code_no_comments)) {
+    fail("Name the categories in both rules. A rule written as `TRUE ~` gives its value to every country that matched no earlier rule, so it hides mistakes the check is meant to show.")
+  }
+  new <- get("world", envir = .envir_result)$democracy2
+  regime <- as.character(world$dem_level4)
+  dem <- regime %in% c("Full Democ", "Part Democ")
+  missed <- unique(regime[is.na(new)])
+  if (length(missed) > 0) {
+    fail(paste0("Countries in \"", missed[1], "\" received NA, so that category matches none of your rules. Check that it is in one of the two lists and spelled exactly as the data store it."))
+  }
+  if (!all(new %in% c("Democracy", "Nondemocracy"))) {
+    fail("Write the two values exactly as the instructions give them: \"Democracy\" and \"Nondemocracy\".")
+  }
+  if (all(dem != (new == "Democracy"))) {
+    fail("The two values are reversed. Your lists are right, but \"Democracy\" belongs in the rule that lists Full Democ and Part Democ, and \"Nondemocracy\" in the rule that lists Hybrid and Authoritarian.")
+  }
+  wrong <- unique(regime[dem != (new == "Democracy")])
+  if (length(wrong) > 0) {
+    fail(paste0("Countries in \"", wrong[1], "\" received the wrong value. \"Full Democ\" and \"Part Democ\" go in the rule that gives \"Democracy\", and \"Hybrid\" and \"Authoritarian\" in the rule that gives \"Nondemocracy\"."))
+  }
+  if (grepl("table\\s*\\(\\s*world\\$democracy2\\s*,\\s*world\\$dem_level4", code_no_comments)) {
+    fail("Give `table()` the original variable first and the new one second, so that each regime type is a row.")
+  }
+  if (!grepl("table\\s*\\(\\s*world\\$dem_level4\\s*,\\s*world\\$democracy2", code_no_comments)) {
+    fail("Check the recoding with `table()`, giving it **dem_level4** first and **democracy2** second, both reached through **world** with `$`.")
+  }
+  if (!grepl('useNA\\s*=\\s*"ifany"', code_no_comments)) {
+    fail("Add `useNA = \"ifany\"` to `table()`. Without it, `table()` leaves out the column of countries that received NA, so the check cannot show a category your rules missed.")
+  }
+
+  pass("Well done! Each regime type appears in exactly one column, and there is no NA column: the 24 Full and 52 Part Democracies are democracies, and the 39 Hybrid and 52 Authoritarian regimes are nondemocracies.")
+})
+```
+
+The table shows each regime type in exactly one column and no NA column: the 24 Full and 52 Part Democracies are democracies, and the 39 Hybrid and 52 Authoritarian regimes are nondemocracies.
+
+#### Steps 1 and 2: State the Hypotheses
+
+$$H_0: \mu_{Democracy}=\mu_{Nondemocracy}$$
+where $\mu$ is the true mean GDP per capita.
+
+$$H_A: \mu_{Democracy} > \mu_{Nondemocracy}$$
+
+#### Step 3: Run the Test
+
+Because **democracy2** has exactly two categories, `t.test()` can use it directly, with no `filter()`. It is a character variable, so R orders its groups alphabetically: "Democracy" comes first. The hypothesis predicts that democracies have the higher mean, so `alternative = "greater"`.
+
+**Run and observe 17: Test democracies against nondemocracies**
+
+```{r ttest-gdp-democracy2, exercise=TRUE, exercise.cap="Run and observe 17"}
+t.test(gdppcap08 ~ democracy2, data = world, alternative = "greater")
+```
+
+#### Steps 4 and 5: Find the p-value, Decide, and Report the Result
+
+**Apply 18: Compare the two tests of the democracy hypothesis**
+
+```{r quiz-gdp-democracy2-result, echo=FALSE}
+question("What does this test add to the endpoint test of Full Democracies against Authoritarian regimes?",
+  correct = "Right. A second implication of the same hypothesis.",
+  answer("Statistically significant evidence that democracies have the higher true mean, \\$21,362 against \\$6,963, a second implication of the hypothesis that uses every country with a recorded value",
+         correct = TRUE,
+         message = "The endpoint test used 68 countries and left out the 84 Part Democracies and Hybrid regimes with a recorded GDP per capita. This test uses all 152, grouped by a measurement decision: Full and Part Democracies as democracies, Hybrid and Authoritarian regimes as nondemocracies. With p < 0.001, a gap at least this large would be very unlikely if the two groups' true means were equal. It tests another implication of the hypothesis rather than the whole of it, and it does not test the order of the categories inside each group, such as Full Democracies against Part Democracies."),
+  answer("Evidence that the endpoint test overstated the relationship, because democracies average \\$21,362, far below the \\$35,891 that Full Democracies averaged in the endpoint test",
+         message = "The two tests compare different groups, so their means differ. Adding the Part Democracies lowers the democracy mean, and both tests reject the null hypothesis."),
+  answer("Evidence for the full ordering of the four regime types, since democracies average \\$21,362 and nondemocracies \\$6,963 with every country that has a recorded value now part of the test",
+         message = "Every country with a recorded GDP per capita is in the test, but in two groups. The test says nothing about the order of the categories inside each group, such as Full Democracies against Part Democracies."),
+  answer("Nothing new: democracies average \\$21,362 and nondemocracies \\$6,963, a gap the ANOVA had already shown to be statistically significant",
+         message = "The ANOVA showed only that the four regime types' means are not all equal. It named neither the two groups the hypothesis compares nor a direction. This test does both."),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "What do the group means and the p-value in your output show, which countries did each test use, and which comparison does each answer?"
+)
+```
 
 ## The Paired t-Test
 
-The two-sample t-tests in this tutorial compared different groups of cases --- urban counties against rural counties, Full Democracies against Authoritarian regimes, and so on. A [paired t-test]{.important-text} asks a different kind of question: when the *same* cases are measured twice, does the value change, on average, between the two measurements?
+The difference-of-means tests in this tutorial compared different groups of cases --- urban counties against rural counties, Full Democracies against Authoritarian regimes, and so on. A [paired t-test]{.important-text} asks a different kind of question: when the *same* cases are measured twice, does the value change, on average, between the two measurements?
 
 The data frame **world** contains **gini04** and **gini08**, a country's Gini coefficient --- a standard measure of income inequality, where 0 represents perfect equality and 100 represents perfect inequality --- in 2004 and 2008. Both are stored as numeric variables, and both have substantial gaps: **gini04** is missing for 46 of the 167 countries and **gini08** for 45. A paired test needs both values for the same country, and 120 countries have both, so that is the number the test describes. We might ask whether income inequality changed, on average, across those four years.
 
@@ -979,20 +1092,20 @@ The logic is more straightforward than it might look: for each country, subtract
 | Country B | 28.4 | 27.1 | -1.3 |
 | Country C | 41.6 | 42.5 | 0.9 |
 
-For these three countries, the mean difference is $(0.8 + (-1.3) + 0.9)/3 = 0.13$. A paired t-test asks whether a mean difference like this is far enough from zero to be surprising under the null hypothesis --- the same logic as every other test in this tutorial, just applied to difference scores instead of raw values.
+For these three countries, the mean difference is $(0.8 + (-1.3) + 0.9)/3 = 0.13$. A paired t-test asks whether a mean difference like this is far enough from zero to be surprising under the null hypothesis --- the same logic as every other test in this tutorial, just applied to difference scores instead of raw values. In fact, a paired t-test is the one-sample t-test from Tutorial 11 applied to the difference scores: it tests whether their mean differs from 0. Pairing matters because it keeps each country's own change. Treating the 2004 and 2008 values as two separate groups would set aside which value belongs to which country, and with it the information about how each country changed.
 
 ### Steps 1 and 2: State the Hypotheses
 
-The 120 countries with both measurements are not a random sample of countries. Reading the p-value inferentially therefore means treating these observed changes as realizations of a broader process that could have produced different country-level changes, since inequality in those countries genuinely could have evolved differently between 2004 and 2008. The test then asks whether a mean change this far from zero would be surprising if that process had a mean change of zero.
+The 120 countries with both measurements are not a random sample of countries, and the uncertainty here is process uncertainty, as in the rest of this tutorial: inequality in these countries could have changed differently between 2004 and 2008. The test asks whether a mean change at least this far from zero would be surprising if the true mean change were zero.
 
 Let $d = \text{gini08} - \text{gini04}$, the within-country change over the period.
 
 $$H_0: \mu_d = 0$$
 $$H_A: \mu_d \ne 0$$
 
-where $\mu_d$ is the mean within-country difference in the broader process. Writing the hypotheses this way matches what the test does: it reduces each country to a single difference score and asks whether the mean of those differences is far from zero. It is not a comparison of two independent population means with `paired = TRUE` added on.
+where $\mu_d$ is the true mean within-country difference. Writing the hypotheses this way matches what the test does: it reduces each country to a single difference score and asks whether the mean of those differences is far from zero. It is not a difference-of-means test with `paired = TRUE` added on.
 
-We use the same `t.test()` function again, but like the one-sample test above, the paired t-test uses a different call structure than the formula notation used in the two-sample tests. Instead of `outcome ~ group`, we supply both variables directly --- `t.test(x, y, paired = TRUE)` --- and set `paired = TRUE` to tell R to compute the difference for each country first, exactly as in the table above, and then run a test on the mean of those differences, rather than treating **gini08** and **gini04** as two separate, unrelated groups of countries.
+We use the same `t.test()` function again, but the paired t-test uses a different call structure than the formula notation used in the difference-of-means tests. As in the one-sample test in Tutorial 11, we supply the variables directly instead of `outcome ~ group` --- `t.test(x, y, paired = TRUE)` --- and set `paired = TRUE` to tell R to compute the difference for each country first, exactly as in the table above, and then run a test on the mean of those differences, rather than treating **gini08** and **gini04** as two separate, unrelated groups of countries.
 
 **Example code:**
 
@@ -1002,74 +1115,54 @@ t.test(yourdata$second_measure, yourdata$first_measure, paired = TRUE)
 
 ### Step 3: Run the Test
 
-**Run and observe 17: A paired t-test**
+**Run and observe 19: A paired t-test**
 
-```{r ttest-paired-gini, exercise=TRUE, exercise.cap="Run and observe 17"}
+```{r ttest-paired-gini, exercise=TRUE, exercise.cap="Run and observe 19"}
 t.test(world$gini08, world$gini04, paired = TRUE)
 ```
 
 ### Steps 4 and 5: Find the p-value, Decide, and Report the Result
 
-Notice that the output reports a single mean difference, not two separate group means the way an unpaired t-test would --- a direct reflection of the logic above. Here, the mean difference is 0.41 (t = 0.952, df = 119, p = .3431). Because the p-value is well above .05, we fail to reject the null hypothesis: we do not have evidence that the mean Gini coefficient changed between 2004 and 2008.
+Notice that the output reports a single mean difference, not two separate group means the way a difference-of-means test would --- a direct reflection of the logic above. Here, the mean difference is 0.41 (t = 0.952, df = 119, p = 0.343). Because the p-value is well above 0.05, we fail to reject the null hypothesis: the data do not provide sufficient evidence that income inequality changed, on average, between 2004 and 2008.
 
-The 95% confidence interval, (-0.440, 1.255), tells the same story. In the earlier tests that rejected the null, the confidence interval excluded the relevant null value --- usually 0 for a difference in means, and 50 for the one-sample test above. Here, 0 falls comfortably inside the interval, right alongside a wide range of other plausible values. That is exactly what a confidence interval looks like when a test fails to reject: not evidence that there is no difference, but evidence that we cannot rule out 0, along with a great many other values, as the true mean difference.
+The 95% confidence interval, (-0.440, 1.255), tells the same story. In the earlier tests that rejected the null, the confidence interval excluded the null value, 0. Here, 0 falls comfortably inside the interval, along with a wide range of other plausible values. That is what a confidence interval looks like when a test fails to reject: the data do not rule out a true mean difference of 0, and they do not show that the true mean difference is 0 either.
 
 ## Check Your Understanding
 
-The questions below test whether you have internalized the key ideas from this tutorial: how to set up the right comparison when a hypothesis requires combining categories, what a significant ANOVA result can and cannot tell you, when a paired t-test is appropriate, and how to translate a hypothesis into the correct `alternative` argument given R's group ordering rules.
+The questions below ask you to apply the main ideas of this tutorial to new examples: judging what a significant ANOVA does and does not tell you, choosing the `alternative` argument from a hypothesis and R's ordering of the groups, forming the groups when a hypothesis combines categories, deciding when a paired t-test is the right test, telling the size of a difference apart from its statistical significance, and interpreting a failure to reject the null hypothesis.
 
-**Apply 18: Set up the right comparison**
+**Apply 20: Read a significant ANOVA**
 
-```{r cyu-recognize-combining, echo=FALSE}
-question("A researcher hypothesizes that countries with consensus-oriented electoral systems --- either proportional representation or mixed --- have higher average voter turnout than countries with majoritarian systems --- either plurality or runoff. Electoral system is measured with a four-category variable taking the values 'Proportional,' 'Mixed,' 'Plurality,' and 'Runoff.' Which approach correctly sets up a two-sample t-test of this hypothesis?",
-  correct = "Right. Neither group exists as a category, so both have to be built.",
-  answer("Create a two-group variable combining 'Proportional' with 'Mixed' and 'Plurality' with 'Runoff', then run a two-sample t-test",
+```{r cyu-anova-conclusion, echo=FALSE}
+question("An analyst runs a one-way ANOVA of states' voter turnout across the four census regions and gets p < 0.001. Which conclusion does this result support?",
+  correct = "Right. Not all equal, and no more than that.",
+  answer("Statistically significant evidence that mean turnout differs among the four regions, without saying where or in which direction",
          correct = TRUE,
-         message = "The hypothesis names two groups and the variable has four categories, and neither group matches a category --- so both sides have to be assembled before any test can run. This is a step beyond the examples in this tutorial, where you filtered down to two categories that already existed. Filtering cannot help here: dropping to any two categories would leave out cases the hypothesis includes. Recoding is the general move, and the rule for it is the same one that governed filtering --- the groups come from the hypothesis, not from what the variable happens to offer."),
-  answer("Filter to 'Proportional' and 'Plurality' only, since those are the most representative categories on each side of the comparison",
-         message = "Choosing categories based on representativeness rather than what the hypothesis predicts changes the question being asked. The hypothesis defines both comparison groups explicitly --- consensus systems include both 'Proportional' and 'Mixed,' and majoritarian systems include both 'Plurality' and 'Runoff.' Dropping either pair leaves out cases the hypothesis includes."),
-  answer("Run a one-way ANOVA on all four categories, since the hypothesis involves more than two groups",
-         message = "The hypothesis does not ask whether the four categories differ from each other --- it predicts a specific directional contrast between two theoretically defined groups, each of which combines two categories. ANOVA treats all four categories simultaneously and cannot test that specific grouping."),
-  answer("Recode or create a new grouping variable that combines 'Proportional' and 'Plurality' into one group and 'Mixed' and 'Runoff' into another, then run a two-sample t-test on that variable",
-         message = "The grouping has to follow the hypothesis, not split the categories evenly. The hypothesis contrasts consensus systems ('Proportional' and 'Mixed') against majoritarian systems ('Plurality' and 'Runoff') --- combining 'Proportional' with 'Plurality' mixes categories from opposite sides of that contrast and would test a comparison the hypothesis never made."),
+         message = "A significant ANOVA is evidence against the claim that all four true means are equal, and nothing more. To say which regions differ, or that one has higher turnout than another, look at the group means and test the comparison you care about with a difference-of-means test."),
+  answer("Mean turnout differs between every pair of regions, because the ANOVA compared all four regions at once and then rejected the null",
+         message = "The ANOVA compares all four regions at once, but rejecting its null says only that the means are not all equal. Three regions could have the same true mean while the fourth differs."),
+  answer("The region with the highest mean turnout has significantly higher turnout than each of the other three regions do",
+         message = "The ANOVA does not single out any region. Whether the highest region differs from each of the others is a set of separate comparisons the ANOVA does not make."),
+  answer("Region explains why turnout differs from state to state, because the ANOVA's p-value is below 0.05",
+         message = "A significant result is evidence of a relationship between region and turnout, not an explanation of why turnout differs. Other characteristics of the states could produce the same pattern."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "How many groups does the hypothesis define, and do those groups match existing categories in the variable? What do you need to do when neither side of the comparison maps to a single category?"
+  try_again = "What does the ANOVA's null hypothesis say, and what does rejecting it leave unanswered?"
 )
 ```
 
-**Apply 19: Choose the right test**
-
-```{r cyu-choose-the-test, echo=FALSE}
-question("A researcher measures political trust in the same 500 survey respondents before and after a national election, and wants to know whether trust changed, on average, between the two measurements. Which test is most appropriate?",
-  correct = "Right. Same cases measured twice.",
-  answer("A paired t-test, because the same respondents are measured at both time points",
-         correct = TRUE,
-         message = "The question is not whether two groups differ but whether one group changed, and that difference decides the test. With the same 500 people measured twice, each respondent supplies a before and an after, so you can subtract one from the other and get a change score per person --- which is what a paired t-test does before testing anything. Pairing is also what makes the test sensitive: a respondent who is distrustful at both time points contributes a difference near zero rather than adding noise at both ends. Treating the measurements as two independent samples throws that away."),
-  answer("A two-sample t-test, because there are two groups of measurements --- before and after",
-         message = "The before and after measurements are not two independent groups --- they are two measurements on the same 500 people. A two-sample t-test assumes the two groups are independent, which is not the case here. When the same cases are measured twice, a paired t-test is the appropriate tool."),
-  answer("A one-way ANOVA, because the researcher wants to compare means across two time points",
-         message = "ANOVA is used when comparing means across categories of a grouping variable across independent groups. Here the same respondents are measured twice, which calls for a paired t-test rather than an omnibus comparison across groups."),
-  answer("A one-sample t-test, because the question is about a single mean --- the mean change in trust",
-         message = "A one-sample t-test compares a single sample mean to a fixed hypothesized value, with no second measurement involved. While the paired t-test does ultimately test whether a mean difference differs from zero, it works by first computing a difference score for each respondent and then testing that. The one-sample t-test cannot account for the paired structure of the data."),
-  allow_retry = TRUE,
-  random_answer_order = TRUE,
-  try_again = "Are the two groups of measurements independent of each other, or do they come from the same cases? That distinction determines which test is appropriate."
-)
-```
-
-**Apply 20: Predict the right direction for a new hypothesis**
+**Apply 21: Predict the right direction for a new hypothesis**
 
 ```{r cyu-direction-prediction, echo=FALSE}
 question('A hypothesis predicts that countries with high judicial independence have lower rates of corruption than countries with low judicial independence. The grouping variable **judicial_independence** is stored as a plain character variable and takes the values "High" and "Low". If you ran `t.test(corruption ~ judicial_independence, data = ..., alternative = ...)`, which value of `alternative` would test this hypothesis directly?',
   correct = "Right. \"High\" sorts first, and the hypothesis puts it lower.",
   answer('`alternative = "less"`',
          correct = TRUE,
-         message = "Two facts have to be combined, and neither alone gives the answer. R sorts a plain character variable alphabetically, so \"High\" is the first group --- a fact about your data, not about your hypothesis. The hypothesis then says that group has the *lower* mean corruption, and `less` is how you ask R whether the first mean falls below the second. Had the categories been labeled so that \"Low\" sorted first, the same hypothesis would need `greater`. This is the last of three places in this tutorial where group order decided the setting, and the rule has been the same each time: find out which group R puts first, then translate the hypothesis into a claim about that group."),
+         message = "Two facts have to be combined, and neither alone gives the answer. R sorts a plain character variable alphabetically, so \"High\" is the first group --- a fact about your data, not about your hypothesis. The hypothesis then says that group has the *lower* mean corruption, and `less` is how you ask R whether the first mean falls below the second. Had the categories been labeled so that \"Low\" sorted first, the same hypothesis would need `greater`. This is the last of several places in this tutorial where group order decided the setting, and the rule has been the same each time: find out which group R puts first, then translate the hypothesis into a claim about that group."),
   answer('`alternative = "greater"`',
          message = 'With "High" sorted first, `alternative = "greater"` would test whether the High group\'s mean is higher than the Low group\'s --- the opposite of what this hypothesis predicts.'),
   answer('`alternative = "two.sided"`, since we cannot know the direction in advance',
-         message = "We can know the direction in advance --- it is what the hypothesis predicts. A two-sided test would be appropriate if we had no directional prediction, but this hypothesis makes one explicitly."),
+         message = "We can know the direction in advance --- it is what the hypothesis predicts. A two-tailed test would be appropriate if we had no directional prediction, but this hypothesis makes one explicitly."),
   answer('The value of `alternative` does not depend on which group R lists first --- it only depends on the direction of the hypothesis',
          message = 'The value of `alternative` depends on both: the direction the hypothesis predicts AND which group R lists first. `alternative = "less"` tests whether the first group\'s mean is lower than the second\'s. If R listed Low before High, you would need `alternative = "greater"` to test the same hypothesis. Always check the group order before choosing `alternative`.'),
   allow_retry = TRUE,
@@ -1078,67 +1171,195 @@ question('A hypothesis predicts that countries with high judicial independence h
 )
 ```
 
+**Apply 22: Set up the right comparison**
+
+```{r cyu-recognize-combining, echo=FALSE}
+question("A researcher hypothesizes that countries with consensus-oriented electoral systems --- either proportional representation or mixed --- have higher average voter turnout than countries with majoritarian systems --- either plurality or runoff. Electoral system is measured with a four-category variable taking the values 'Proportional,' 'Mixed,' 'Plurality,' and 'Runoff.' Which approach correctly sets up a difference-of-means test of this hypothesis?",
+  correct = "Right. Neither group exists as a category, so both have to be built.",
+  answer("Create a two-group variable combining 'Proportional' with 'Mixed' and 'Plurality' with 'Runoff', then run a difference-of-means test",
+         correct = TRUE,
+         message = "The hypothesis names two groups and the variable has four categories, and neither group matches a category --- so both sides have to be assembled before any test can run. This is the move you made in the democracy example, where Full and Part Democracies became one group and Hybrid and Authoritarian regimes the other. Filtering cannot help here: dropping to any two categories would leave out cases the hypothesis includes. Recoding builds the two groups, and the rule for it is the same one that governed filtering --- the groups come from the hypothesis, not from what the variable happens to offer."),
+  answer("Filter to 'Proportional' and 'Plurality' only, since those are the most representative categories on each side of the comparison",
+         message = "Choosing categories based on representativeness rather than what the hypothesis predicts changes the question being asked. The hypothesis defines both comparison groups explicitly --- consensus systems include both 'Proportional' and 'Mixed,' and majoritarian systems include both 'Plurality' and 'Runoff.' Dropping either pair leaves out cases the hypothesis includes."),
+  answer("Run a one-way ANOVA on all four categories, since the hypothesis involves more than two groups",
+         message = "The hypothesis does not ask whether the four categories differ from each other --- it predicts a specific directional contrast between two theoretically defined groups, each of which combines two categories. ANOVA treats all four categories simultaneously and cannot test that specific grouping."),
+  answer("Recode or create a new grouping variable that combines 'Proportional' and 'Plurality' into one group and 'Mixed' and 'Runoff' into another, then run a difference-of-means test on that variable",
+         message = "The grouping has to follow the hypothesis, not split the categories evenly. The hypothesis contrasts consensus systems ('Proportional' and 'Mixed') against majoritarian systems ('Plurality' and 'Runoff') --- combining 'Proportional' with 'Plurality' mixes categories from opposite sides of that contrast and would test a comparison the hypothesis never made."),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "How many groups does the hypothesis define, and do those groups match existing categories in the variable? What do you need to do when neither side of the comparison maps to a single category?"
+)
+```
+
+**Apply 23: Choose the right test**
+
+```{r cyu-choose-the-test, echo=FALSE}
+question("A researcher measures political trust in the same 500 survey respondents before and after a national election, and wants to know whether trust changed, on average, between the two measurements. Which test is most appropriate?",
+  correct = "Right. Same cases measured twice.",
+  answer("A paired t-test, because the same respondents are measured at both time points",
+         correct = TRUE,
+         message = "The question is not whether two groups differ but whether one group changed, and that difference decides the test. With the same 500 people measured twice, each respondent supplies a before and an after, so you can subtract one from the other and get a change score per person --- which is what a paired t-test does before testing anything. Pairing is also what makes the test sensitive: a respondent who is distrustful at both time points contributes a difference near zero rather than adding noise at both ends. Treating the measurements as two independent samples throws that away."),
+  answer("A difference-of-means test, because there are two groups of measurements --- before and after",
+         message = "The before and after measurements are not two independent groups --- they are two measurements on the same 500 people. A difference-of-means test assumes the two groups are independent, which is not the case here. When the same cases are measured twice, a paired t-test is the appropriate tool."),
+  answer("A one-way ANOVA, because the researcher wants to compare means across two time points",
+         message = "An ANOVA compares means across independent groups defined by a categorical variable. Here the same respondents are measured twice, which calls for a paired t-test rather than a comparison across groups."),
+  answer("A one-sample t-test on the after-election trust scores, because the question is about a single mean --- average trust after the election",
+         message = "A one-sample t-test on the after-election scores alone ignores each respondent's before-election score, so it cannot measure change. A paired t-test is in fact a one-sample t-test, but applied to each respondent's change score, after minus before, which is what the question asks about."),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "Are the two groups of measurements independent of each other, or do they come from the same cases? That distinction determines which test is appropriate."
+)
+```
+
+**Apply 24: Judge the size of a difference separately from its significance**
+
+```{r cyu-size-vs-significance, echo=FALSE}
+question("A national survey of 8,000 adults asks respondents to rate the Supreme Court on a scale from 0 to 100. The 4,000 respondents under age 40 give a mean rating of 53.1, and the 4,000 respondents age 40 or older give a mean rating of 51.8. A one-tailed difference-of-means test of whether younger respondents rate the Court more highly gives p = 0.010. Which statement best describes this result?",
+  correct = "Right. Significance and size are separate questions.",
+  answer("The data provide statistically significant evidence that younger respondents rate the Court more highly, but a difference of 1.3 points on a 100-point scale is small, so whether it matters is a separate question",
+         correct = TRUE,
+         message = "A large sample can detect a small difference. The p-value says that a gap at least this large would be surprising if the true means were equal; it says nothing about whether 1.3 points is politically important."),
+  answer("Because p = 0.010 is below 0.05, the difference of 1.3 points between younger and older respondents' ratings of the Court is large and politically important",
+         message = "Statistical significance is about evidence against the null hypothesis, not about size. With 8,000 respondents, even a small difference can be statistically significant."),
+  answer("Because the difference is only 1.3 points, the test provides no evidence that younger respondents rate the Court more highly than older respondents do",
+         message = "The size of a difference and the evidence for it are separate questions. A p-value of 0.010 is below 0.05, so the data do provide statistically significant evidence of a difference."),
+  answer("Because each group has 4,000 respondents, the p-value of 0.010 overstates the strength of the evidence, so the right decision is to fail to reject the null hypothesis that the two true means are equal",
+         message = "The decision rule compares the p-value with the significance level chosen in advance. A large sample makes the estimate more precise; it is not a reason to set the p-value aside."),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "Ask two questions separately: is there statistically significant evidence of a difference, and is a difference this size large?"
+)
+```
+
+**Apply 25: Interpret a result that fails to reject the null hypothesis**
+
+```{r cyu-fail-to-reject, echo=FALSE}
+question("A researcher examines whether states with full-time legislatures pass more bills per session than other states. The 10 states with full-time legislatures passed a mean of 820 bills in the last session, and the other 40 states passed a mean of 760; in both groups, the standard deviation is about 300 bills. A one-tailed difference-of-means test gives p = 0.29. Which conclusion is justified?",
+  correct = "Right. Failing to reject is not evidence of no relationship.",
+  answer("The data do not provide sufficient evidence that full-time legislatures pass more bills; a 60-bill gap is small relative to how much the counts vary",
+         correct = TRUE,
+         message = "A p-value of 0.29 is above 0.05, so we fail to reject the null hypothesis. With only 10 full-time legislatures and bill counts that vary by about 300 from state to state, a 60-bill gap is estimated too imprecisely to distinguish from no difference. That is a statement about the strength of the evidence, not a finding that the means are equal."),
+  answer("Full-time legislatures have no relationship with how many bills states pass, because the test failed to reject the null hypothesis that the two true means are equal",
+         message = "Failing to reject does not establish the null hypothesis. The data are also consistent with a real difference that 50 states cannot measure precisely."),
+  answer("Full-time legislatures make states pass more bills, because the mean of 820 bills in those states is higher than the mean of 760 in the other states",
+         message = "The observed means describe these 50 states. Whether they provide evidence of a relationship in the process that produced them is what the test answers, and here it does not."),
+  answer("The test is meaningless because the data include all 50 states, so there is no uncertainty at all about the difference between the mean numbers of bills passed in the two groups of states",
+         message = "Observing every state removes sampling uncertainty but not process uncertainty: the number of bills each legislature passed could have come out differently."),
+  allow_retry = TRUE,
+  random_answer_order = TRUE,
+  try_again = "What does a p-value of 0.29 allow you to conclude, and what does it not allow you to conclude?"
+)
+```
+
 ## The Takeaways
 
-This tutorial applied the general-to-directional pattern from Tutorial 12 to a categorical and an interval variable, subjecting the group-mean relationships from Tutorial 8 to formal **hypothesis tests**. A one-way ANOVA asked whether the population means could plausibly all be equal across every category at once; a two-sample t-test sharpened that to a specific directional contrast between two groups. Two additional tests asked related but different questions: whether a single mean differs from a fixed value, and whether the average difference between two paired measurements differs from zero.
+Two pairs of groups can differ in their means by exactly the same amount and still give very different evidence of a relationship. What matters is how large the difference is compared with how much the cases vary within each group and how many cases each group has. That idea underlies comparisons of means across groups. Which question to ask still depends on what your hypothesis claims: whether the means differ across the categories, whether two specified groups differ, or whether the same cases changed between two measurements. The first two rows of the table repeat the tests for two categorical variables from Tutorial 12, so you can see that an interval outcome asks the same two questions of means rather than proportions, and that the paired t-test adds a third.
 
 ::: {.qpa-infographic}
 <table class="qpa-table">
   <caption>Testing Categorical and Interval Variables</caption>
+  <colgroup>
+    <col style="width: 19%">
+    <col style="width: 27%">
+    <col style="width: 19%">
+    <col style="width: 13%">
+    <col style="width: 22%">
+  </colgroup>
   <thead>
     <tr>
-      <th class="qpa-corner" scope="col"><span class="visually-hidden">Aspect of the test</span></th>
-      <th scope="col">Two Categorical Variables</th>
-      <th scope="col">One Categorical, One Interval Variable</th>
+      <th scope="col">Test</th>
+      <th scope="col">Question It Answers</th>
+      <th scope="col">Null Hypothesis</th>
+      <th scope="col">Test Statistic</th>
+      <th scope="col">R Function</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <th scope="row">What the Test Asks</th>
-      <td>Whether the variables are related at all; then whether two specific proportions differ</td>
-      <td>Whether any group means differ; then whether two specific means differ</td>
+      <th scope="rowgroup" colspan="5">Two Categorical Variables</th>
     </tr>
     <tr>
-      <th scope="row">Null Hypothesis</th>
-      <td>The variables are independent; or &pi;<sub>1</sub> = &pi;<sub>2</sub></td>
-      <td>&mu;<sub>1</sub> = &mu;<sub>2</sub> = &hellip; = &mu;<sub>k</sub>; or &mu;<sub>1</sub> = &mu;<sub>2</sub></td>
+      <th scope="row">Chi-square test of independence</th>
+      <td>Is there a relationship across the categories?</td>
+      <td>The variables are independent</td>
+      <td>Chi-square</td>
+      <td><code>CrossTable()</code> with <code>chisq&nbsp;=&nbsp;TRUE</code></td>
     </tr>
     <tr>
-      <th scope="row">Test Statistic</th>
-      <td>Chi-square, for both tests</td>
-      <td>F for the ANOVA; t for the t-tests</td>
+      <th scope="row">Difference-of-proportions test</th>
+      <td>Do two specified groups differ in their proportions? One&#8209;tailed or two&#8209;tailed</td>
+      <td>&pi;<sub>1</sub> = &pi;<sub>2</sub></td>
+      <td>Chi-square</td>
+      <td><code>prop.test()</code></td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <th scope="rowgroup" colspan="5">One Categorical, One Interval Variable</th>
     </tr>
     <tr>
-      <th scope="row">R Functions</th>
-      <td><code>CrossTable(chisq = TRUE)</code>, <code>prop.test()</code></td>
-      <td><code>oneway.test()</code>, <code>t.test()</code></td>
+      <th scope="row">One-way ANOVA</th>
+      <td>Do the means differ across the categories?</td>
+      <td>&mu;<sub>1</sub> = &mu;<sub>2</sub> = &hellip; = &mu;<sub>k</sub></td>
+      <td>F</td>
+      <td><code>oneway.test()</code></td>
+    </tr>
+    <tr>
+      <th scope="row">Difference-of-means test</th>
+      <td>Do two specified groups differ in their means? One&#8209;tailed or two&#8209;tailed</td>
+      <td>&mu;<sub>1</sub> = &mu;<sub>2</sub></td>
+      <td>t</td>
+      <td><code>t.test()</code></td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <th scope="rowgroup" colspan="5">Two Measurements of the Same Cases</th>
+    </tr>
+    <tr>
+      <th scope="row">Paired t-test</th>
+      <td>Does the average difference between two measurements of the same cases differ from zero?</td>
+      <td>&mu;<sub>d</sub> = 0</td>
+      <td>t</td>
+      <td><code>t.test()</code> with <code>paired&nbsp;=&nbsp;TRUE</code></td>
     </tr>
   </tbody>
 </table>
 :::
 
-The table places the tests for a categorical and an interval variable, the one-way ANOVA and the two-sample t-test, beside the tests for two categorical variables: the question each test asks, its null hypothesis, its test statistic, and the R functions that carry it out.
+The [one-way ANOVA]{.important-text} asks whether the mean differs across the categories. The [F-statistic]{.important-text} compares [between-group variability]{.important-text}, how far apart the group means are, with [within-group variability]{.important-text}, how spread out the cases are around their own group's mean. A statistically significant ANOVA result provides evidence that the means are not all equal but does not identify which specific groups differ or in what direction. A significant ANOVA is not evidence that the two groups your hypothesis compares are the ones that differ.
 
-- The [one-way ANOVA]{.important-text} asks the general question: could the population means be equal across all categories? Run it with `oneway.test(outcome ~ group, data = df)`, which compares [between-group variability]{.important-text} --- how far the group means sit from one another --- against [within-group variability]{.important-text}, the spread of cases around their own group's mean, and reports the ratio as the [F-statistic]{.important-text}. By default, R does not assume equal variances across groups. Because ANOVA considers every category simultaneously, its p-value has no direction built into it --- a significant result tells you at least one mean differs from at least one other, not which specific groups drive that difference or in what direction.
+- **Running the test with `oneway.test()`:** `oneway.test(outcome ~ group, data = df)`, with the outcome on the left of the tilde and the grouping variable on the right.
 
-- The [two-sample t-test]{.important-text} asks the sharper, directional question: is the mean higher (or lower) in one specific group than in another? Run it with `t.test(outcome ~ group, data = df, alternative = ...)`.
-  - When the categorical variable has more than two categories, use `filter()` with `%in%` to narrow the data to the two categories the hypothesis names before running `t.test()`. When the hypothesis defines groups that each combine multiple categories, recode or create a new grouping variable so each group maps to a single value before running the test.
-  - R determines which group comes first by how the variable is stored: numerically for numeric variables, alphabetically for plain character variables, and by stored level order for factor variables. Always check which group comes first before choosing `alternative = "less"` or `"greater"`.
-  - A planned directional t-test can also stand on its own when a hypothesis specifies the comparison from the start --- the two-step ANOVA-then-t-test pattern is a teaching structure, not a requirement.
+The [difference-of-means test]{.important-text} asks whether two specified groups differ in their means. The [t-statistic]{.important-text} divides the observed difference by its estimated standard error. Holding everything else constant, the same difference is estimated more precisely when each group has more cases and when the cases vary less within each group, so the same gap gives stronger evidence.
 
-- The [one-sample t-test]{.important-text} asks a different question: whether a single sample mean differs from a fixed hypothesized value, with no second group involved. Run it with `t.test(x, mu = ...)`, supplying the variable directly rather than using formula notation.
+- **Running the test with `t.test()`:** `t.test(outcome ~ group, data = df)`, with a grouping variable that has exactly two categories.
+- **Order and direction:** R orders the groups by value for a numeric variable, alphabetically for a character variable, and by level order for a factor. `alternative = "greater"` or `"less"` refers to the first group and makes the test one-tailed; the default, `"two.sided"`, makes it two-tailed. The confidence interval is for the first group's mean minus the second's.
 
-- The [paired t-test]{.important-text} asks whether the average difference between two variables measured on the same cases differs from zero. Run it with `t.test(x, y, paired = TRUE)`, supplying both variables directly. The key distinction: use a paired t-test when the same cases are measured twice, and a two-sample t-test when the two groups are independent.
+**Forming the comparison groups.** How you build the two groups determines which question the test answers, so the groups come from the hypothesis rather than from the categories of the variable. Combining categories is a decision about measurement: counting Part Democracies as democracies tests a different implication of a hypothesis about democracy than leaving them out.
 
-Every test follows the same **five-step procedure**: state $H_0$, state $H_A$, run the test, find the p-value, and decide whether to reject or fail to reject --- then report what that decision means substantively. Rejecting a null hypothesis --- even with a very small p-value --- never proves a hypothesis is true, and failing to reject it never proves it is false. A p-value tells you how unusual a test statistic at least as extreme as the one observed would be if the null hypothesis were true; a small p-value is **statistically significant evidence in support of a hypothesis**, not certainty that it is right.
+- **One category per group:** `filter()` with `%in%` keeps those two categories and drops the rest.
+- **Several categories per group:** [recoding]{.important-text} with `case_when()` creates a new variable with one value for each group, stored in the data frame with `$` and `<-`. Check it with `table()`, the original variable first, the new one second, and `useNA = "ifany"`: each original category should appear in exactly one column, with no NA column.
+
+The [paired t-test]{.important-text} is for two measurements of the same cases, such as the same countries in two different years. Treating those measurements as two separate groups would ignore which values belong to the same case, and with it the change in each case, which is what the question is about. The paired test computes a difference score for each case and runs the one-sample t-test from Tutorial 11 on those scores, with a null of $\mu_d = 0$.
+
+- **Running the paired test with `t.test()`:** supply the two variables directly rather than a formula, as in `t.test(df$second, df$first, paired = TRUE)`. R subtracts the second variable listed from the first.
+
+The [five-step hypothesis testing procedure]{.important-text} applies to every one of these tests: state the null hypothesis, state the alternative, run the test and obtain the test statistic, find the p-value, then decide and report the substantive conclusion. Three judgments matter most in that last step:
+
+- **Evidence, not proof:** rejecting the null is statistically significant evidence against it, not proof of your hypothesis. When a test fails to reject, the data do not provide sufficient evidence of a difference; that is not evidence that there is no difference.
+- **Size and significance are separate questions:** because the t-statistic depends on how much the cases vary and how many there are, a small gap among many cases can be statistically significant, and a large gap among a few cases can fail to be. Report the group means or the mean difference along with the p-value, so readers can judge both the size and the strength of the evidence.
+- **What the interval adds:** the confidence interval for the difference gives the range of values for the true difference that the data are consistent with. When a test fails to reject, the interval contains 0 along with other values, so the data do not show that the difference is 0.
+
+Tutorial 14 turns from asking whether a relationship would be surprising to estimating how large it is, with simple linear regression. It uses the t-statistic again, to test hypotheses about a regression's intercept and slope.
 
 ```{r tutorial-success-banner-13, results="asis", echo=FALSE}
 cat('
 <p class="tutorial-complete"
    role="status"
-   aria-label="Excellent work! You can now test relationships between categorical and interval variables using ANOVA and t-tests — and you know exactly what those tests can, and cannot, tell you.">
+   aria-label="Excellent work! You can now test relationships between categorical and interval variables using ANOVA and difference-of-means tests — and you know exactly what those tests can, and cannot, tell you.">
   <span aria-hidden="true">🎉</span>
-  Excellent work! You can now test relationships between categorical and interval variables using ANOVA and t-tests &mdash; and you know exactly what those tests can, and cannot, tell you.
+  Excellent work! You can now test relationships between categorical and interval variables using ANOVA and difference-of-means tests &mdash; and you know exactly what those tests can, and cannot, tell you.
 </p>
 ')
 ```
