@@ -23,7 +23,7 @@ In this tutorial you will learn:
 * How to read a predicted value as a model-implied comparison rather than a forecast for an individual case
 * How to obtain specific predicted values using `predict()` and how to visualize predicted values using `plot_model(type = "pred")` from the [sjPlot]{.package-name} package, including how to vary two predictors at once and how to choose which variable goes on the x-axis
 * How to use the `condition` argument to hold specific predictors at substantively meaningful values rather than the defaults, and why that choice matters for interpretation
-* How to interpret any predicted value comparison using a systematic framework covering the pattern, held values, specific predicted values, uncertainty, and the hypothesis connection
+* How to read a prediction plot: how the predicted outcome changes across a predictor, what values the other predictors were held at to draw it, and what the confidence band does and does not say
 * How to recognize parallel prediction lines as the signature of an additive model
 
 ```{r setup, include=FALSE}
@@ -126,7 +126,7 @@ qpa_norm_terms <- function(x) {
   x <- gsub("\\s*\\]", "]", x)
   x <- gsub("\\s*,\\s*", ", ", x)
   x <- gsub("\\s+", " ", x)
-  # Canonicalize numbers inside brackets so .7, 0.7 and 0.70 all compare equal.
+  # Canonicalize numbers inside brackets so 0.7, 0.7 and 0.70 all compare equal.
   # Non-numeric contents such as [all] and [meansd] are left untouched.
   vapply(x, function(s) {
     br <- regmatches(s, regexpr("\\[[^]]*\\]", s))
@@ -190,11 +190,11 @@ Tutorials 14 and 15 covered estimating a model, interpreting its coefficients, t
 
 The workflow this tutorial follows has three steps. We begin with a **regression table** --- not because tables are exciting, but because the table documents the complete model. Every coefficient is there, with its standard error and its significance. Any reader who wants to verify the analysis or build on it starts here. The coefficient table establishes the estimated relationships, their uncertainty, and model fit. Predictions then translate selected parts of that table into comparisons across substantively meaningful values.
 
-We then ask the model for **specific predicted values** --- a comparison for two carefully chosen cases. A coefficient of 0.876 says the slope is positive; a predicted value of 0.54 at **p.liberal** = 0.2 and 0.71 at **p.liberal** = 0.4 says what that slope actually means for the predicted gap between a less liberal and a more liberal state. Before you draw a line, you know two of its points.
+We then ask the model for **specific predicted values** --- a comparison for two carefully chosen cases. A coefficient says which way the line slopes and how steeply; two predicted values at chosen values of the predictor say how far apart the predicted outcomes are for those two cases, in the units of the outcome. Before you draw a line, you know two of its points.
 
 Finally, we **visualize**. The prediction plot shows every prediction at once rather than the two you chose, with the uncertainty visible alongside each one. By the time you see the plot, you already understand what you are looking at --- because you just computed it by hand for two specific cases.
 
-This is the sequence to follow whenever you interpret a prediction plot --- in the examples below and in your own work.
+This is the sequence to follow whenever you interpret a prediction plot --- in the examples below and in your own work. Each example ends with an example write-up, built the way the write-ups in Tutorials 14 and 15 are. A prediction plot can carry part of a write-up, as a table can: the plot shows how the predicted outcome changes across a predictor, the predicted values and their uncertainty, and its caption states the values held constant, so the prose need not repeat them and can report what answers the question.
 
 ## What Is Associated with Democratic Representation in State Legislatures?
 
@@ -220,7 +220,7 @@ Every variable is recorded for all 50 states except **hs_dem_prop_all**, which i
 
 **Practice 1: Estimate the regression model**
 
-Save your model as **fit1** and present the results. Three hints are available. Click "Submit Answer" to check your work.
+Build the regression model the hypothesis describes from the variables listed above, save it as **fit1**, and display the results. Three hints are available. Click "Submit Answer" to check your work.
 
 ```{r exercise-fit1-estimate, exercise=TRUE, exercise.cap="Practice 1"}
 
@@ -300,7 +300,7 @@ grade_this({
         as.numeric(want_coef[order(names(want_coef))]),
         tolerance = 1e-6)))
     fail("**fit1** is not the model this exercise asks for. Assign the `lm()` call regressing hs_dem_prop_all on nonwhite, p.liberal, povrate and region_censusf to **fit1**.")
-  pass("Right. Only two predictors are significant at .05: p.liberal and the Northeast dummy.")
+  pass("Right. Only two predictors are significant at 0.05: p.liberal and the Northeast coefficient.")
 })
 ```
 
@@ -320,7 +320,7 @@ The `stargazer()` function from the [stargazer]{.package-name} package was intro
 
 **Practice 2: Produce a stargazer table for fit1**
 
-Use the title \"Predictors of Democratic State House Seat Share\" and the outcome-variable label \"Proportion of Democratic House Seats\". The six covariate labels for this model are \"Proportion Non-White\", \"Proportion Liberal\", \"Poverty Rate\", \"West\", \"Midwest\", and \"Northeast\". Determine the correct order from your model output above. Two hints are available. Click "Submit Answer" to check your work.
+Complete the code to produce the table. Use the title \"Predictors of Democratic State House Seat Share\" and the outcome-variable label \"Proportion of Democratic House Seats\". The six covariate labels for this model are \"Proportion Non-White\", \"Proportion Liberal\", \"Poverty Rate\", \"West\", \"Midwest\", and \"Northeast\"; determine the correct order from your model output above. Two hints are available. Click "Submit Answer" to check your work.
 
 ```{r exercise-stargazer-fit1, exercise=TRUE, exercise.cap="Practice 2"}
 library(stargazer)  # first use in this tutorial; it stays loaded from here on
@@ -430,10 +430,10 @@ The two predictions differ in exactly one way --- the value of `p.liberal`. Ever
 ```{r quiz-predict-fit1, echo=FALSE}
 question("Look at both outputs. What does the predicted gap between **p.liberal** = 0.2 and **p.liberal** = 0.4 tell you?",
   correct = "Right. The two predictions express the p.liberal slope as a concrete model-implied comparison.",
-  answer("All else equal, a state at 0.4 liberal is predicted to have about 17.5 percentage points more Democratic house seats than one at 0.2",
+  answer("All else equal, a state at 0.4 liberal is predicted to have a proportion of Democratic seats about 0.175 higher than one at 0.2",
          correct = TRUE,
-         message = "The liberalism slope is 0.876, so a 0.20 increase predicts a proportion about 0.175 higher --- roughly 17.5 percentage points. This is the **p.liberal** coefficient expressed as a concrete predicted difference rather than an abstract number."),
-  answer("The predictions tell us that 54% of voters in less liberal states and 71% of voters in more liberal states support Democrats",
+         message = "**p.liberal** runs from 0 to 1, so a one-unit increase would span the whole scale. A 0.20 increase is a realistic difference between states, and the predicted change is 0.20 times the slope: 0.20 x 0.876 = 0.175. This is the **p.liberal** coefficient expressed as a concrete predicted difference."),
+  answer("The predictions tell us that a proportion of 0.54 of voters in less liberal states and 0.71 in more liberal states support Democrats",
          message = "The outcome variable is the proportion of state house seats held by Democrats, not the proportion of voters. And these are model predictions, not observed proportions."),
   answer("The gap proves that more liberal electorates cause Democratic victories in state legislative races",
          message = "A predicted difference from an observational regression is not evidence of causation. It is the model-implied difference in predicted outcomes across specified predictor values."),
@@ -460,8 +460,6 @@ The `predict()` calls answered one specific what-if at one value of **p.liberal*
 - **`legend.title = "..."`** titles the legend when a second variable in `terms` separates the lines; without it the legend is labelled with the variable name rather than with what the variable measures
 - **`show.data = TRUE/FALSE`** overlays the raw observations; useful when N is small enough for individual points to be readable
 - **`labs(caption = "...")`** adds a caption stating the held values; since `plot_model()` returns a ggplot object, any ggplot layer works with `+`. The caption tells the reader which covariate profile the predictions describe --- always list the held values in a complete sentence ending with a period, e.g., \"Predictions are for Southern states with average poverty rate and proportion non-white.\"
-
-Run the code below and examine the output --- the direction of the line, the shaded band, the individual points, and the caption --- before reading the explanation that follows.
 
 **A note on color.** Every plot in this tutorial uses a fixed set of colors, defined once in its setup:
 
@@ -492,25 +490,9 @@ You may see a message about overlapping data points --- with only 49 states this
 
 Notice what this plot is doing: it is sweeping across the full range of **p.liberal**, computing a predicted value at every point --- exactly what `predict()` did for one specific value, but repeated across the entire range and displayed as a continuous line. The two specific values you computed earlier (about 0.54 and 0.71) are points on this line. The shaded band is the 95% confidence region around those predictions. Its width is not constant: it is narrower in the middle of the **p.liberal** range, where more states are concentrated and the model has more information, and wider at the tails, where fewer states have very high or very low liberalism levels. Predictions are often more precise where data are dense and less precise where data are sparse, though precision also depends on the model's overall fit and the covariance among predictors.
 
-### Interpret the Liberalism Plot
+### Reading a Prediction Plot
 
-You now have what a complete interpretation needs: a fitted model, two specific predicted values, and a plot showing predictions across the full range. A complete interpretation covers five things.
-
-::: {.important-note}
-**The five-component framework**
-
-1. **The pattern.** What does the comparison show overall? Is the relationship positive or negative, steep or shallow, consistent across the range or concentrated at one end?
-
-2. **The [held values]{.important-text}.** Every predicted value assumes specific values for all predictors not being varied. State them.
-
-3. **Specific predicted values.** At least two. "The predicted proportion increases" is weaker than "the predicted proportion increases from 0.54 to 0.71 as the liberal proportion rises from 0.2 to 0.4." Magnitude is part of the finding.
-
-4. **The uncertainty.** The shaded band is a [confidence interval]{.important-text} for the expected outcome at each predictor profile --- it shows how precisely the model estimates that expected value, not how much individual cases vary around it. That should change how firmly you state the finding: a narrower band means the expected outcome is estimated more precisely, and a wider one means it is estimated less precisely, so report the point with a wide band only alongside the range around it. The band is about the predicted values, not a test of the slope: it can be wide while the slope is clearly different from zero.
-
-5. **The connection to the hypothesis.** A predicted value comparison is evidence. Does the pattern support the hypothesis, fail to support it, or complicate it?
-:::
-
-The five questions below walk through each component in turn. The prediction plot is reproduced here for reference.
+A prediction plot shows things you already know how to describe: whether the predicted outcome rises or falls as the predictor increases, by how much, and how precisely each predicted value is estimated. Two features of the plot are easy to misread. First, every predicted value assumes particular values for the predictors that are not being varied --- the [held values]{.important-text} --- so the line describes one kind of case, here a Southern state with an average poverty rate and proportion non-white, and the caption must say which. Holding the other predictors at different values moves the whole line up or down but does not change its slope. Because the model is additive, each predictor has a single slope, so the same increase in the liberal proportion predicts the same increase in the predicted proportion of Democratic seats whatever values the other predictors take. Second, the shaded band is a [confidence interval]{.important-text} for the expected outcome at each value on the x-axis, and it shows how precisely the model estimates that expected value. The band is narrowest near the average liberal proportion, where most states are, and wider toward both ends of the range, because a prediction far from the center of the data depends more on the estimated slope and so carries more of the slope's uncertainty. The band does not show how far individual states fall from the line, and it is not a test of whether the relationship is statistically significant; the coefficient test answers that. The questions below work through reading the plot, which is reproduced here for reference.
 
 ```{r fit1-predplot-ref, echo=FALSE, message=FALSE, fig.alt="Predicted proportion of Democratic House seats against the proportion of liberal residents. A straight line rises from left to right: the predicted value is about 0.45 at a liberal proportion of 0.1, 0.54 at 0.2, 0.63 at 0.3, 0.71 at 0.4, 0.80 at 0.5 and 0.89 at 0.6. A shaded confidence band follows the line, narrowest through the middle of the range at about 0.47 to 0.61 at 0.2, and widening toward both ends to about 0.22 to 0.51 at 0.0 and about 0.60 to 1.18 at 0.6."}
 plot_model(fit1,
@@ -524,9 +506,7 @@ plot_model(fit1,
   labs(caption = "Predictions are for Southern states with average poverty rate and proportion non-white.")
 ```
 
-**Apply 6: Component 1 --- The pattern**
-
-Look at the direction and shape of the line before answering.
+**Apply 6: Read the pattern**
 
 ```{r quiz-liberal-pattern, echo=FALSE}
 question("Look at the prediction plot above. Which statement best describes the overall pattern?",
@@ -546,74 +526,70 @@ question("Look at the prediction plot above. Which statement best describes the 
 )
 ```
 
-**Apply 7: Component 2 --- The held values**
-
-The caption tells you what was held constant. Think about what that means for how the slope generalizes.
+**Apply 7: Read the held values**
 
 ```{r quiz-liberal-held, echo=FALSE}
-question("The caption states that predictions are for Southern states with average poverty rate and proportion non-white. What does this mean for interpreting the slope?",
-  correct = "Right. Changing the baseline shifts the line up or down but never changes its slope.",
-  answer("The slope is the same regardless of which region or values of poverty and proportion non-white we hold constant",
+question("The caption states that predictions are for Southern states with an average poverty rate (about 14 percent) and an average proportion non-white. Suppose you redrew the plot holding the poverty rate at 20 percent instead. How would the line change?",
+  correct = "Right. Changing a held value moves the line up or down; the slope stays the same.",
+  answer("It would sit about 0.03 higher at every liberal proportion, with the same slope",
          correct = TRUE,
-         message = "In an additive model the slope on **p.liberal** is the same at any baseline --- changing the held values shifts the line up or down without changing its steepness. The caption tells you which level of the line you are looking at, not which slope."),
-  answer("The slope only applies to Southern states --- the liberalism association is completely different in other regions",
-         message = "Because this model gives **p.liberal** a single slope, used in every region, the slope is identical everywhere. Regional differences shift the line up or down but do not change its steepness."),
-  answer("Changing the held values would change both the slope and the level of the line",
-         message = "In an additive model, only the level of the line changes when you change the held values --- not the slope. The slope on **p.liberal** is the same at any baseline."),
-  answer("The slope only applies when poverty and proportion non-white are at their means --- at other values, the liberalism slope would be different",
-         message = "The choice of held values for the other predictors does not affect the slope on **p.liberal** in an additive model. It determines which level of the line you are looking at, but the steepness is constant."),
+         message = "The **povrate** coefficient is about 0.0045, so 6 more percentage points of poverty predicts a proportion of Democratic seats about 0.03 higher (6 x 0.0045 = 0.027) at every value of **p.liberal**. The slope on **p.liberal** does not change."),
+  answer("It would be steeper, because the liberalism association is stronger in poorer states",
+         message = "This model gives **p.liberal** one slope, whatever values the other predictors take. Nothing in the model lets that slope change with the poverty rate."),
+  answer("It would not change, because the **povrate** coefficient is not statistically significant",
+         message = "The line moves by the estimated coefficient times the change in the held value, whether or not that coefficient is statistically significant. Here the move is small, about 0.03."),
+  answer("It would sit about 0.03 higher at a liberal proportion of 0.2 and closer to the original line at 0.4",
+         message = "That would mean a different slope. In this model the line moves the same distance at every liberal proportion."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "What would have to be true of the model for the slope to differ across groups or baseline values?"
+  try_again = "Use the **povrate** coefficient to work out how far the line moves, and ask whether anything in the model lets the slope change."
 )
 ```
 
-**Apply 8: Component 3 --- Specific predicted values**
-
-Read the predicted value at the top of the plotted range and compare it with the value you already have at **p.liberal** = 0.4.
+**Apply 8: Read specific predicted values**
 
 ```{r quiz-liberal-values, echo=FALSE}
-question("Using the prediction plot above, approximately what is the predicted Democratic seat share at **p.liberal** = 0.6, and how much higher is it than at **p.liberal** = 0.4?",
-  correct = "Right. About 0.89 at p.liberal = 0.6, roughly 0.18 above the 0.71 predicted at 0.4.",
-  answer("About 0.89 --- roughly 0.18 higher than the 0.71 predicted at **p.liberal** = 0.4",
+question("Using the prediction plot above, approximately what is the predicted Democratic seat share at **p.liberal** = 0.5, near the top of the observed range, and how much higher is it than at **p.liberal** = 0.4?",
+  correct = "Right. About 0.80 at p.liberal = 0.5, roughly 0.09 above the 0.71 predicted at 0.4.",
+  answer("About 0.80 --- roughly 0.09 higher than the 0.71 predicted at **p.liberal** = 0.4",
          correct = TRUE,
-         message = "The slope on **p.liberal** is 0.876, so each 0.20 increase predicts a proportion about 0.18 higher. The step from 0.2 to 0.4 produced the same increase, which is what a straight line means."),
-  answer("About 0.6 --- the predicted value equals the liberal proportion",
+         message = "The slope on **p.liberal** is 0.876, so a 0.10 increase predicts a proportion about 0.09 higher: 0.10 x 0.876 = 0.088. The same rule gave about 0.18 for the 0.20 step from 0.2 to 0.4, which is what a straight line means."),
+  answer("About 0.5 --- the predicted value equals the liberal proportion",
          message = "Read the y-axis value at that x position, not the x-axis value itself."),
   answer("About 0.71 --- the same as at **p.liberal** = 0.4",
-         message = "The line continues to rise past 0.4. Trace up from x = 0.6 and read the y-axis value."),
-  answer("About 0.89, but the increase from 0.4 is larger than the increase from 0.2 to 0.4 because the line steepens",
-         message = "A straight line has one slope. Equal steps along the x-axis predict equal changes in the outcome, here about 0.18 for every 0.20."),
+         message = "The line continues to rise past 0.4. Trace up from x = 0.5 and read the y-axis value."),
+  answer("About 0.80, and the increase per 0.10 is larger above 0.4 than below it because the line steepens",
+         message = "A straight line has one slope. Equal steps along the x-axis predict equal changes in the outcome, here about 0.09 for every 0.10."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "Find x = 0.6 on the horizontal axis, trace up to the line, and read the y-axis value. Then subtract the value at x = 0.4."
+  try_again = "Find x = 0.5 on the horizontal axis, trace up to the line, and read the y-axis value. Then subtract the value at x = 0.4."
 )
 ```
 
-**Apply 9: Component 4 --- The uncertainty**
+**Apply 9: Read the confidence band**
 
 ```{r quiz-liberal-band, echo=FALSE}
-question("Look at the shaded confidence band in the plot above. Which statement best describes what it tells you?",
-  correct = "Right. The band is moderately wide and widens at the extremes, where the states thin out.",
-  answer("The band is moderately wide and widens at the extremes, where fewer states have very high or very low liberalism",
+question("What does the width of the band at a liberal proportion of 0.5 tell you?",
+  correct = "Right. Width is about how precisely the expected outcome is estimated.",
+  answer("The expected outcome for a state at 0.5 is estimated less precisely than near the middle",
          correct = TRUE,
-         message = "With only 49 states, each predicted value is estimated with meaningful imprecision, and the widening at the tails is expected. The band describes how precisely each predicted value is estimated; whether the slope differs from zero is the coefficient test's question."),
-  answer("The band is so narrow that predictions can be read to three decimal places",
-         message = "With 49 states, the band is visible and meaningful."),
-  answer("The band is so wide that no conclusions can be drawn about direction",
-         message = "The band shows how precisely each predicted value is estimated, not whether the slope differs from zero. That is the coefficient test's question, and the **p.liberal** coefficient is significant at p = .013."),
-  answer("The band is narrower at the tails because that is where the model has the most reliable predictions",
-         message = "It is the opposite: the band widens at the tails, where fewer states have very high or very low liberalism levels. Predictions are more precise where data are dense --- in the middle of the range --- and less precise where data are sparse, at the extremes."),
+         message = "Few states are that liberal, so the prediction at 0.5 depends more on the estimated slope and carries more of its uncertainty."),
+  answer("Individual states at 0.5 fall farther from the line than states near the middle",
+         message = "The band is a confidence interval for the expected outcome, not a description of how far individual states scatter around the line."),
+  answer("The relationship between liberalism and Democratic seats is weaker at the top of the range",
+         message = "The model has one slope across the whole range. The width of the band reflects how precisely each predicted value is estimated, not how strong the relationship is there."),
+  answer("The slope is not statistically significant at the top of the range",
+         message = "The coefficient test applies to the slope as a whole, not to one part of the range, and here it gives p = 0.013. The band does not test anything."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "Look at the width of the shaded band and whether it is wider at the tails than in the middle."
+  try_again = "Ask what the band is a confidence interval for."
 )
 ```
 
-**Apply 10: Component 5 --- The hypothesis connection**
+**Apply 10: Connect the plot to the hypothesis**
 
 ```{r quiz-liberal-hypothesis, echo=FALSE}
-question("The hypothesis predicts that more liberal states will tend to have a higher proportion of Democratic house seats. The line rises, the band around it is moderately wide, and the **p.liberal** coefficient is significant (p = .013). What do these say about the hypothesis?",
+question("The hypothesis predicts that more liberal states will tend to have a higher proportion of Democratic house seats. The line rises, the band around it is moderately wide, and the **p.liberal** coefficient is significant (p = 0.013). What do these say about the hypothesis?",
   correct = "Right. A wide band and a significant slope are answers to different questions, and both belong in the write-up.",
   answer("The results are consistent with the hypothesis: the slope is significant, and the wide band means the predicted values are imprecise, not that the relationship is in doubt",
          correct = TRUE,
@@ -630,24 +606,13 @@ question("The hypothesis predicts that more liberal states will tend to have a h
 )
 ```
 
-### A Complete Interpretation
-
-Those five components are the parts. Written out, they read as a single paragraph rather than a list:
-
-::: {.research-example}
-*Predicted Democratic seat share rises with the liberal proportion of a state's public --- the relationship is positive and roughly linear across the observed range. Predictions hold the proportion non-white and the poverty rate at their means and assume a Southern state; a Northeastern state at the same liberal proportion would be predicted about 13 percentage points higher, but the estimated liberalism association would be the same. A state at a liberal proportion of 0.2 is predicted to have about 54% of its house seats held by Democrats; one at 0.4, about 71%. The confidence band is moderately wide, so the predicted values are best read as approximate rather than exact. The positive relationship is consistent with the hypothesis that more liberal publics elect more Democratic legislators.*
-:::
-
-All five components appear in the prose without being labeled. That is the standard for a complete interpretation in this course.
-
-
 ## How Much Do Census Regions Differ?
 
 The `predict()` calls showed a regional gap. Seeing all four regions at once makes the comparison easier --- `plot_model()` shows the predicted Democratic seat share for each region as a point with a confidence interval, using the same held values.
 
 **Practice 11: Produce a prediction plot for census region**
 
-Produce the plot and examine it carefully before answering the interpretation question that follows. Set `colors = cb_colors`. Use the title \"Predicted Democratic House Seat Share by Census Region\", the x-axis label \"Census Region\", the y-axis label \"Proportion of Democratic House Seats\", and the caption \"Predictions are for states with average poverty rate, proportion liberal, and proportion non-white.\" Three hints are available. Click "Submit Answer" to check your work.
+Complete the code to produce the prediction plot for **region_censusf**. Set `colors = cb_colors`. Use the title \"Predicted Democratic House Seat Share by Census Region\", the x-axis label \"Census Region\", the y-axis label \"Proportion of Democratic House Seats\", and the caption \"Predictions are for states with average poverty rate, proportion liberal, and proportion non-white.\" Three hints are available. Click "Submit Answer" to check your work.
 
 ```{r exercise-predplot-region, exercise=TRUE, exercise.cap="Practice 11", fig.alt="Four predicted proportions of Democratic House seats, one for each census region, each drawn as a point with a vertical confidence interval. South is about 0.53, interval 0.47 to 0.60; West about 0.52, interval 0.45 to 0.59; Midwest about 0.54, interval 0.46 to 0.61; Northeast about 0.66, interval 0.57 to 0.75. The Northeast point is the highest of the four, and its interval overlaps each of the other three."}
 ___(fit1,
@@ -753,11 +718,9 @@ grade_this({
 })
 ```
 
-When the variable in `terms` is categorical, `plot_model()` produces a point with a confidence interval for each level rather than a continuous line --- there is no range to sweep across, only discrete categories to compare. Wide confidence intervals show that the predictions are estimated imprecisely. Whether two predictions are statistically distinguishable is a separate question, and the overlap between their intervals does not answer it --- that requires the relevant coefficient test.
+When the variable in `terms` is categorical, `plot_model()` produces a point with a confidence interval for each level rather than a continuous line --- there is no range to sweep across, only discrete categories to compare. Wide confidence intervals show that the predictions are estimated imprecisely. Whether two predictions are statistically distinguishable is a separate question, and the overlap between their intervals does not answer it. Two predictions from the same model share most of their uncertainty, because both are built from the same estimated coefficients, so the difference between them is estimated more precisely than either prediction alone. Two intervals can therefore overlap while the difference between the predictions is statistically significant. The test of that difference is the coefficient test.
 
 **Apply 12: Interpret the region plot**
-
-For each region, `plot_model()` displays a point showing the predicted seat share with a confidence interval around it.
 
 ```{r quiz-region-interpret, echo=FALSE}
 question("Look at the regional prediction plot. Which statement best describes what the predicted values and confidence intervals show?",
@@ -785,7 +748,7 @@ Setting `terms` to a vector of two variable names produces this plot: the first 
 
 **Apply 13: Produce a two-variable prediction plot for liberalism and region**
 
-Put **p.liberal** on the x-axis, with a separate line for each region, and notice that the four lines are parallel --- that parallelism is a finding about the model, not just a visual feature. Use the title \"Predicted Democratic House Seat Share by Liberalism and Region\", the x-axis label \"Proportion Liberal\", the y-axis label \"Proportion of Democratic House Seats\", and the caption \"Predictions are for states with average poverty rate and proportion non-white.\" Set `colors = cb_colors`, set the legend title with `legend.title = "Census Region"`, and add the caption with `labs(caption = "...")`. Four hints are available. Click "Submit Answer" to check your work.
+Complete the code to put **p.liberal** on the x-axis, with a separate line for each region. Use the title \"Predicted Democratic House Seat Share by Liberalism and Region\", the x-axis label \"Proportion Liberal\", the y-axis label \"Proportion of Democratic House Seats\", and the caption \"Predictions are for states with average poverty rate and proportion non-white.\" Set `colors = cb_colors`, set the legend title with `legend.title = "Census Region"`, and add the caption with `labs(caption = "...")`. Four hints are available. Click "Submit Answer" to check your work.
 
 ```{r exercise-predplot-twovar, exercise=TRUE, exercise.cap="Apply 13", fig.alt="Four straight lines, one per census region, showing predicted proportion of Democratic House seats against the proportion of liberal residents. All four rise from left to right with the same slope. At a liberal proportion of 0.1 the predicted values are about 0.45 for the South, 0.44 for the West, 0.46 for the Midwest and 0.58 for the Northeast; at 0.5 they are about 0.80, 0.79, 0.81 and 0.93. Each line has its own shaded band, all four bands widen toward the right, and they overlap throughout. A legend names the four regions."}
 ___(fit1,
@@ -911,7 +874,7 @@ grade_this({
 Notice also that the Northeast's band is wide near the top of the range, yet the Northeast coefficient is significant: a wide band says those predicted values are imprecise, not that the regional difference is in doubt.
 :::
 
-The four lines are parallel. That is not a coincidence --- it is what an additive model produces. As the multiple regression reading puts it, an additive model assumes a common slope: the model estimates a single slope for **p.liberal** and applies it in every region, while the region terms only shift the line up or down. The vertical distances between the lines are the region coefficients: the Northeast line runs consistently above the others, while South, West, and Midwest cluster closely together. [Parallel lines]{.important-text} tell you that the x-axis predictor has the same estimated slope in every group. A model in which that slope differed from region to region is an interaction model, which is the subject of Tutorial 17.
+The four lines are parallel. That is not a coincidence --- it is what an additive model produces. As the Multiple Regression reading explains, an additive model assumes a common slope: the model estimates a single slope for **p.liberal** and applies it in every region, while the region terms only shift the line up or down. The vertical distances between the lines are the region coefficients: the Northeast line runs consistently above the others, while South, West, and Midwest cluster closely together. [Parallel lines]{.important-text} tell you that the x-axis predictor has the same estimated slope in every group. A model in which that slope differed from region to region is an interaction model, which is the subject of Tutorial 17.
 
 **Apply 14: Interpret the liberalism-by-region plot**
 
@@ -933,16 +896,24 @@ question("Look at the two-variable plot. Which statement best describes what the
 )
 ```
 
-### What We Learned About Ideology, Region, and Democratic Representation
+### Reporting the Results
 
-The model confirms the hypothesis: states with more liberal public opinion do have higher proportions of Democratic state house seats, even after controlling for racial composition, poverty, and region. A 20-percentage-point increase in the liberal proportion of the electorate predicts a proportion of Democratic seats about 0.18 higher --- a substantive association, visible in the slope of the prediction plot, and significant (p = .013).
+The write-up below reports the whole analysis. The figure from Apply 13 carries the predicted values and their uncertainty, and its caption states the values held constant, so the prose reports what those values mean for the hypothesis, the tests, the model's fit and what the analysis cannot settle.
 
-The regional finding deserves a closer look. The Northeast stands apart from the other three even after controlling for ideology, and it is the only region whose coefficient the model distinguishes from zero (0.128, p = .047). The West and Midwest are not significantly different from the South --- and the West is in fact predicted lowest of the four, marginally below the South, despite a reputation that would suggest otherwise. What makes the Northeast distinct here is not just a more liberal electorate, since the gap persists with liberalism held constant.
+::: {.write-up}
+```{r writeup-liberal-region-plot, echo=FALSE, message=FALSE, fig.alt="Four straight lines, one per census region, showing predicted proportion of Democratic House seats against the proportion of liberal residents. All four rise from left to right with the same slope. At a liberal proportion of 0.1 the predicted values are about 0.45 for the South, 0.44 for the West, 0.46 for the Midwest and 0.58 for the Northeast; at 0.5 they are about 0.80, 0.79, 0.81 and 0.93. Each line has its own shaded band, all four bands widen toward the right, and they overlap throughout. A legend names the four regions."}
+plot_model(fit1,
+           type = "pred",
+           terms = c("p.liberal", "region_censusf"),
+           colors = cb_colors,
+           title = "Predicted Democratic House Seat Share by Liberalism and Region",
+           axis.title = c("Proportion Liberal",
+                          "Proportion of Democratic House Seats"),
+           legend.title = "Census Region") +
+  labs(caption = "Predictions are for states with average poverty rate and proportion non-white.")
+```
 
-A complete interpretation of this plot reads like this:
-
-::: {.research-example}
-*As the proportion of liberal state residents increases, the predicted proportion of Democratic house seats rises in a straight line across the full observed range of the variable. Predictions are for Southern states with average poverty rate and proportion non-white; a Northeastern state at the same liberalism level would be predicted to have about 0.13 higher proportion of Democratic seats, but the liberalism slope would be identical. At a liberal proportion of 0.2, the model predicts about 0.54; at 0.4, about 0.71 --- a difference of about 0.18 for a 20-point shift in the liberal electorate. The confidence band is moderately wide, narrower in the middle of the range where most states are concentrated, and widens at the extremes. This pattern is consistent with the hypothesis that more liberal states will tend to have a higher proportion of Democratic house seats, even after controlling for racial composition, poverty, and region.*
+States with higher proportions of residents who identify as liberal have more Democratic legislatures, as theories of electoral representation predict, and the figure shows the same relationship in every census region. In 2010 data from the Correlates of State Policy Project, an increase of 0.2 in that proportion, from 0.2 to 0.4, predicts a proportion of Democratic state house seats about 0.18 higher, holding constant racial composition, poverty and region (p = 0.013). The lines are parallel because the model assumes the relationship is the same in every region; what differs is their level. Northeastern states are predicted to have a proportion of Democratic seats about 0.13 higher than Southern states at the same liberal proportion (p = 0.047), while Western and Midwestern states are predicted close to Southern ones, differences that are not statistically significant. The bands are wide, and widest toward the ends of the range where few states lie, because the model rests on only 49 states, those with a partisan lower house. The model accounts for about 42% of the variation across them, and a typical state's proportion falls about 0.12 from its predicted value. The model cannot say why Northeastern legislatures are more Democratic than the liberalism of their residents alone would predict.
 :::
 
 ## What Do Electoral Rules Predict for Women's Representation?
@@ -972,7 +943,7 @@ summary(model_rep)
 
 **Practice 15: Produce a labeled `stargazer()` table for the representation model**
 
-Write the complete `stargazer()` call from scratch, passing **model_rep** as the model object. Use the title \"Electoral Rules, Quotas, History, and Women's Representation\" and the outcome-variable label \"Percent Women\". The four covariate labels are \"Gender Quota\", \"Proportional System\", \"Mixed System\", and \"Years Since First Woman\" --- determine their order from the `summary()` output above. Three hints are available. Click "Submit Answer" to check your work.
+Build the `stargazer()` call from scratch, passing **model_rep** as the model object. Use the title \"Electoral Rules, Quotas, History, and Women's Representation\" and the outcome-variable label \"Percent Women\". The four covariate labels are \"Gender Quota\", \"Proportional System\", \"Mixed System\", and \"Years Since First Woman\" --- determine their order from the `summary()` output above. Three hints are available. Click "Submit Answer" to check your work.
 
 ```{r exercise-stargazer-rep, exercise=TRUE, exercise.cap="Practice 15"}
 
@@ -1196,7 +1167,7 @@ plot_model(yourmodel,
 
 **Practice 18: Produce a prediction plot for parliamentary history**
 
-Write the complete `plot_model()` call from scratch, using **model_rep** as the model object. Set `colors = cb_colors`. Use the title \"Predicted Women's Representation by Length of Parliamentary History\", the x-axis label \"Years Since First Woman (centered)\", the y-axis label \"Predicted Percent Women\", and the caption \"Predictions are for plurality/majority countries with no gender quota.\" Three hints are available. Click "Submit Answer" to check your work.
+Build the `plot_model()` call from scratch, using **model_rep** as the model object. Set `colors = cb_colors`. Use the title \"Predicted Women's Representation by Length of Parliamentary History\", the x-axis label \"Years Since First Woman (centered)\", the y-axis label \"Predicted Percent Women\", and the caption \"Predictions are for plurality/majority countries with no gender quota.\" Three hints are available. Click "Submit Answer" to check your work.
 
 ```{r exercise-predplot-years, exercise=TRUE, exercise.cap="Practice 18", fig.alt="Predicted percent women against years since the first woman entered parliament, centered so that zero is the average. A straight line rises from left to right: about 12.2 percent at minus 60 years, 15.0 at minus 30, 17.8 at zero, 20.6 at 30 and 23.4 at 60. A shaded confidence band follows the line, narrowest at the center at about 14.8 to 20.7, and widening toward both ends to about 7.5 to 16.8 at minus 60 and about 17.8 to 29.1 at 60. Observed centered years run from about minus 55 to 59."}
 
@@ -1296,27 +1267,27 @@ question_checkbox(
   "Which of the following statements should be included in a complete interpretation of the parliamentary history prediction plot? Select all that apply.",
   answer("As the length of women's parliamentary history increases, predicted representation rises in a straight line across the observed range",
          correct = TRUE,
-         message = "This is the pattern component --- direction and shape of the relationship."),
+         message = "Right: it gives the direction and shape of the relationship."),
   answer("Predictions are for plurality/majority countries with no gender quota",
          correct = TRUE,
-         message = "This is the held values component --- essential for a complete interpretation."),
+         message = "Right: a reader needs to know what kind of country the line describes."),
   answer("At the low end of the range, about 55 years below the mean, predicted representation is roughly 12.6%; at the high end, about 59 years above it, roughly 23.3% --- a difference of about 11 percentage points across the observed range",
          correct = TRUE,
-         message = "This is the specific predicted values component --- magnitude makes the pattern concrete. Note that this 11-point spread takes the full 114-year range of the variable, while switching from a plurality to a proportional system moves the prediction 7.8 points on its own."),
+         message = "Right: specific values make the pattern concrete. Note that this 11-point spread takes the full 114-year range of the variable, while switching from a plurality to a proportional system moves the prediction 7.8 points on its own."),
   answer("The confidence band widens at the extremes, showing that the expected outcome is estimated less precisely for very short or very long histories of women in parliament",
          correct = TRUE,
-         message = "This is the uncertainty component --- the band's behavior tells you where predictions are more or less precise."),
+         message = "Right: the band shows where the expected outcome is estimated more or less precisely."),
   answer("The upward slope is consistent with the argument that representation accumulates over time, even after controlling for electoral system and quotas",
          correct = TRUE,
-         message = "This is the hypothesis connection component --- linking the visual back to the research question."),
+         message = "Right: this links the plot back to the research question."),
   answer("The slope would be steeper for proportional systems than for plurality systems, because proportional systems elect more women overall",
          correct = FALSE,
          message = "In an additive model, the slope on years_c is the same regardless of electoral system. Changing the held value from Plurality to Proportional shifts the line up but does not change its steepness."),
   answer("Because the x-axis is centered, a value of zero means a country with no history of women in parliament",
          correct = FALSE,
          message = "Zero on a centered variable is the mean, not the absence of the thing measured. Here zero means a parliament that seated its first woman about 60 years ago."),
-  correct = "Right. All five components are present.",
-  try_again = "Not quite. Five of the seven statements belong in a complete interpretation --- check which components are missing and which claims the plot does not support.",
+  correct = "Right. Five statements describe the plot accurately; the other two misread it.",
+  try_again = "Not quite. Five of the seven statements belong in a complete interpretation --- check which claims the plot does not support.",
   allow_retry = TRUE,
   random_answer_order = TRUE
 )
@@ -1330,7 +1301,7 @@ The two `predict()` calls showed the representation gap between a country with a
 
 **Practice 20: Produce a prediction plot for electoral system**
 
-Write the complete `plot_model()` call from scratch, using **model_rep** as the model object and **electoral_f** on the x-axis. Set `colors = cb_colors`. Use the title \"Predicted Women's Representation by Electoral System\", the x-axis label \"Electoral System\", the y-axis label \"Predicted Percent Women\", and the caption \"Predictions are for countries with no gender quota and average parliamentary history.\" Three hints are available. Click "Submit Answer" to check your work.
+Build the `plot_model()` call from scratch, using **model_rep** as the model object and **electoral_f** on the x-axis. Set `colors = cb_colors`. Use the title \"Predicted Women's Representation by Electoral System\", the x-axis label \"Electoral System\", the y-axis label \"Predicted Percent Women\", and the caption \"Predictions are for countries with no gender quota and average parliamentary history.\" Three hints are available. Click "Submit Answer" to check your work.
 
 ```{r exercise-predplot-electoral, exercise=TRUE, exercise.cap="Practice 20", fig.alt="Three predicted percentages of women, one for each electoral system, each drawn as a point with a vertical confidence interval. Plurality/Majority is about 17.8 percent, interval 14.8 to 20.7; Proportional about 25.6 percent, interval 21.8 to 29.4; Mixed about 23.3 percent, interval 18.8 to 27.9. The Proportional interval does not overlap the Plurality/Majority interval. The Mixed interval overlaps both of the other two."}
 
@@ -1439,7 +1410,7 @@ question("Look at the electoral system prediction plot. Which statement best des
   answer("All three electoral systems are predicted to have similar representation --- the intervals overlap throughout, so the model does not distinguish any of them from the others.",
          message = "Look again at plurality and proportional. Plurality's interval ends at about 20.9 and proportional's begins at about 21.9, so those two do not overlap. It is mixed that overlaps both."),
   answer("Because the mixed-system interval overlaps the plurality interval, the coefficient on mixed systems must not be statistically significant.",
-         message = "This is the trap. The Mixed coefficient is significant at p = .026 in the table, even though the two predicted intervals overlap. Overlapping confidence intervals on two predicted values do not imply a non-significant difference between them. The difference is its own quantity with its own standard error, and here that difference is exactly the Mixed coefficient --- so its test is already in the table."),
+         message = "This is the trap. The Mixed coefficient is significant at p = 0.026 in the table, even though the two predicted intervals overlap. Overlapping confidence intervals on two predicted values do not imply a non-significant difference between them. The difference is its own quantity with its own standard error, and here that difference is exactly the Mixed coefficient --- so its test is already in the table."),
   answer("Mixed systems have the widest confidence interval because they have the largest coefficient standard error, which means the estimate is unreliable.",
          message = "Mixed does have the widest interval, and that reflects having the fewest countries of the three --- 36 against 65 and 77. Wide is not the same as unreliable; it means the prediction is less precise, which is exactly what the interval is there to show."),
   allow_retry = TRUE,
@@ -1466,12 +1437,12 @@ plot_model(model_rep, type = "pred", terms = "years_c",
 - For **multiple variables**: `condition = list(var1 = value1, var2 = value2)`
 
 ::: {.tip}
-**Choose held values deliberately.** The defaults (means for interval variables, reference category for categorical variables) provide a standardized comparison case, but they are not necessarily substantively typical of any real observation. If you are studying how representation accumulates in countries that have adopted quotas, conditioning on No quota produces a plot that answers a different question. The caption is your contract with the reader --- it must accurately state what the plot is showing, and the values you choose should reflect the context the research question concerns.
+**Choose held values deliberately.** The defaults (means for interval variables, reference category for categorical variables) provide a standardized comparison case, but they are not necessarily substantively typical of any real observation. If you are studying how representation accumulates in countries that have adopted quotas, conditioning on No quota produces a plot that answers a different question. The caption is the only place the reader learns which case the plot describes, so it must state exactly what the plot shows, and the values you choose should reflect the context the research question concerns.
 :::
 
-**Run and observe 22: The same plot at two quota settings**
+The two calls below are identical except for one argument. The first takes the default, which holds **quota_f** at its reference category; the second conditions on countries with a gender quota.
 
-The two calls below are identical except for one argument. The first takes the default, which holds **quota_f** at its reference category; the second conditions on countries with a gender quota. Run them and compare what changes and what does not before answering.
+**Run and observe 22: The same plot at two quota settings**
 
 ```{r exercise-predplot-years-quota, exercise=TRUE, exercise.cap="Run and observe 22", fig.alt="Two plots of predicted percent women against centered years since the first woman entered parliament, one above the other. In the first, for countries with no gender quota, a straight line rises from about 12.2 percent at minus 60 years to about 23.4 percent at 60. In the second, for countries with a gender quota, a straight line rises from about 19.5 percent at minus 60 years to about 30.7 percent at 60. Each line has a shaded confidence band that widens toward both ends of the range."}
 # The default: quota_f sits at its reference category, No quota
@@ -1522,7 +1493,7 @@ The single-variable plots show parliamentary history and electoral system separa
 
 **Apply 24: Produce a two-variable prediction plot for history and electoral system**
 
-Write the complete `plot_model()` call from scratch, using **model_rep** as the model object. Put **years_c** on the x-axis and use **electoral_f** to produce separate lines. Use the title \"Predicted Women's Representation by History and Electoral System\", the x-axis label \"Years Since First Woman (centered)\", the y-axis label \"Predicted Percent Women\", and the caption \"Predictions are for countries with no gender quota.\" Set `colors = cb_colors`, set the legend title with `legend.title = "Electoral System"`, and add the caption with `labs(caption = "...")`. Three hints are available. Click "Submit Answer" to check your work.
+Build the `plot_model()` call from scratch, using **model_rep** as the model object. Put **years_c** on the x-axis and use **electoral_f** to produce separate lines. Use the title \"Predicted Women's Representation by History and Electoral System\", the x-axis label \"Years Since First Woman (centered)\", the y-axis label \"Predicted Percent Women\", and the caption \"Predictions are for countries with no gender quota.\" Set `colors = cb_colors`, set the legend title with `legend.title = "Electoral System"`, and add the caption with `labs(caption = "...")`. Three hints are available. Click "Submit Answer" to check your work.
 
 ```{r exercise-predplot-twovar-rep, exercise=TRUE, exercise.cap="Apply 24", fig.alt="Three straight lines, one per electoral system, showing predicted percent women against centered years since the first woman entered parliament. All three rise from left to right with the same slope. At minus 50 years the predicted values are about 13.1 percent for Plurality/Majority, 20.9 for Proportional and 18.6 for Mixed; at 50 years they are about 22.5, 30.2 and 28.0. Each line has its own shaded band --- at minus 50, about 9.0 to 17.2 for Plurality/Majority and about 15.7 to 26.1 for Proportional --- and the bands overlap throughout. A legend names the three systems."}
 
@@ -1644,15 +1615,13 @@ question("A colleague looks at this plot and says it shows that proportional sys
 )
 ```
 
-### What We Learned About Electoral Rules and Women's Representation
+### Reporting the Results
 
-The prediction plots translate the coefficient table into a visual argument.
-
-::: {.research-example}
-Parliamentary history is a real but gentle predictor: across the full 114-year range of the centered variable, predicted representation rises from about 12.6% to about 23.3%, roughly 11 percentage points. The electoral-system plot shows that this gradual accumulation coexists with a sharp institutional pattern: with no quota and an average length of history, proportional systems are predicted to seat about 25.6% women against about 17.8% for plurality systems, and the two confidence intervals do not overlap. Mixed systems fall between at about 23.3%, with an interval overlapping both. The predicted difference between proportional and plurality systems is roughly as large as the difference associated with three-quarters of a century of accumulated history.
-
-These two plots together show something the coefficient table could only summarize in rows of numbers: institutional rules and elapsed time both predict representation, but not on the same scale. The mixed-system case is also a useful caution. Its predicted interval overlaps plurality's, yet its coefficient is statistically significant at p = .026 --- overlapping intervals on two predicted values do not imply that the difference between them is indistinguishable from zero. The coefficient test, not the visual overlap, is the formal evidence.
+::: {.write-up}
+Countries that elect their national legislature by proportional representation are predicted to have considerably more women in it than countries using plurality rules, a difference as large as the one predicted by about eight decades of parliamentary history. In Inter-Parliamentary Union data on lower or single chambers as of August 2026, a country with no electoral gender quota and an average length of history since its first woman member is predicted to seat about 25.7% women under proportional rules and about 17.9% under plurality rules. That difference of about 7.8 percentage points is statistically significant (p < 0.001). Mixed systems are predicted at about 23.5%. Across the full 114-year range of parliamentary history, by contrast, predicted representation in a plurality system with no quota rises from about 12.6% to about 23.3%. The result supports the hypothesis. The model accounts for about 31% of the variation across the 173 countries with complete data, and a typical country falls about 11 percentage points from its predicted value. It cannot show that the rules cause the difference, since countries do not choose their electoral systems at random.
 :::
+
+These two plots together show something the coefficient table could only summarize in rows of numbers: institutional rules and elapsed time both predict representation, but not on the same scale. The mixed-system case is also a useful caution. Its predicted interval overlaps plurality's, yet its coefficient is statistically significant at p = 0.026 --- overlapping intervals on two predicted values do not imply that the difference between them is indistinguishable from zero. The coefficient test, not the visual overlap, is the formal evidence.
 
 ## Check Your Understanding
 
@@ -1704,17 +1673,17 @@ question("What do the parallel lines tell you about the relationship between inc
 
 **Apply 28: Diagnose an incomplete interpretation**
 
-A student writes the following interpretation of a prediction plot showing the relationship between poverty rate and Democratic vote share across US counties:
+A student writes the following interpretation of a prediction plot showing the relationship between poverty rate and the Democratic percentage of the vote across US counties:
 
-*"As poverty rate increases, predicted Democratic vote share decreases. This proves that economic hardship causes counties to vote Republican. The effect is large."*
+*"As poverty rate increases, the predicted Democratic percentage of the vote decreases. This proves that economic hardship causes counties to vote Republican. The effect is large."*
 
 ```{r quiz-cyu-diagnose, echo=FALSE}
 question("Which of the following best identifies what is wrong or missing from this interpretation?",
   correct = "Right. Multiple problems: causal claim, missing held values, missing specific values, missing uncertainty.",
   answer("It claims causation, omits the held values, gives no specific predicted values, and does not describe the confidence band",
          correct = TRUE,
-         message = "A complete interpretation avoids causal language (uses 'associated with' rather than 'causes'), states the held values so readers know what covariate profile the plot shows, gives at least two specific predicted values to make 'large' concrete, and describes the confidence band. All four components are missing or wrong here."),
-  answer("It is correct --- poverty rate is a valid predictor of vote share and the interpretation covers the key finding",
+         message = "A complete interpretation avoids causal language (uses 'associated with' rather than 'causes'), states the held values so readers know what covariate profile the plot shows, gives at least two specific predicted values to make 'large' concrete, and describes the confidence band. All four are missing or wrong here."),
+  answer("It is correct --- poverty rate is a valid predictor of the vote and the interpretation covers the key finding",
          message = "The interpretation has at least two serious problems: 'causes' is causal language inappropriate for an observational regression, and 'large' is vague without specific predicted values to anchor it."),
   answer("The only problem is the causal language --- changing 'causes' to 'is associated with' would make the interpretation complete",
          message = "Removing the causal claim is necessary but not sufficient. The interpretation is also missing the held values for other predictors, specific predicted values to quantify 'large', and any description of the confidence band."),
@@ -1722,27 +1691,27 @@ question("Which of the following best identifies what is wrong or missing from t
          message = "Adding a specific value would help, but the causal language ('causes'), missing held values, and missing confidence band description are also problems."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "Check the student's interpretation against all five components of the framework and the causal language convention."
+  try_again = "Check the student's interpretation for causal language, the held values, specific predicted values and the confidence band."
 )
 ```
 
 ## The Takeaways
 
-Predicted values translate the model's estimated associations into concrete [model-implied comparisons]{.important-text}. They describe how expected outcomes differ across specified predictor values. With the observational data used in these tutorials, they do not show what would happen if we deliberately changed one of those predictors.
+You can now say what a model means for cases a reader can picture: how much higher the predicted outcome is for one kind of state or country than for another, and how that prediction changes across the range of a predictor. Predicted values translate the model's estimated associations into concrete [model-implied comparisons]{.important-text}. They describe how expected outcomes differ across specified predictor values. With the observational data used in these tutorials, they do not show what would happen if we deliberately changed one of those predictors.
 
-1. **Predictions extend the regression analysis of Tutorials 14 and 15.** After estimating the model, interpreting its coefficients, testing the hypotheses, and assessing fit, use the workflow **table → specific predictions → plot**. The table documents the full model. The `predict()` calls translate selected coefficients into concrete comparisons in the units of the outcome --- each one an [expected outcome]{.important-text}, the average predicted for cases with that profile rather than the value any single case will have. The plot shows how predicted outcomes change across the full range of the predictor, with uncertainty visible as a shaded band.
+**Predictions extend the regression analysis of Tutorials 14 and 15.** After estimating the model, interpreting its coefficients, testing the hypotheses, and assessing fit, use the workflow **table → specific predictions → plot**. The table documents the full model. The `predict()` calls translate selected coefficients into concrete comparisons in the units of the outcome --- each one an [expected outcome]{.important-text}, the average predicted for cases with that profile rather than the value any single case will have. The plot shows how predicted outcomes change across the full range of the predictor, with uncertainty visible as a shaded band.
 
-2. **`predict()` requires a `newdata` data frame with every predictor named and typed exactly as in the model.** For factor variables, the recommended approach is `factor("level", levels = levels(data$variable))` --- this explicitly attaches the full level set and avoids edge cases where R cannot determine the levels from context. The output is in the units of the outcome variable.
+**`predict()` requires a `newdata` data frame with every predictor named and typed exactly as in the model.** For factor variables, the recommended approach is `factor("level", levels = levels(data$variable))` --- this explicitly attaches the full level set and avoids edge cases where R cannot determine the levels from context. The output is in the units of the outcome variable.
 
-3. **`plot_model(type = "pred", terms = "variable")` shows predicted values for one predictor**, holding all others at their means or reference category --- a line across the full range for an interval predictor, a point with a confidence interval for each category of a categorical predictor. `axis.title` takes x first, then y. The variable name in `terms` must be in quotes --- unlike most R arguments. Always add `labs(caption = "...")` to state the [held values]{.important-text}.
+**`plot_model(type = "pred", terms = "variable")` shows predicted values for one predictor**, holding all others at their means or reference category --- a line across the full range for an interval predictor, a point with a confidence interval for each category of a categorical predictor. `axis.title` takes x first, then y. The variable name in `terms` must be in quotes --- unlike most R arguments. Always add `labs(caption = "...")` to state the [held values]{.important-text}.
 
-4. **The `condition` argument overrides the default held values.** `condition = list(variable_name = value)` holds the named variable at a specific value. Variable names in `condition` are **unquoted** list element names (unlike `terms =`, where names are quoted strings). Values are numbers for interval variables or quoted category names for categorical variables. Use it when the default held values do not correspond to the context your research question concerns. The caption must always state what values were used.
+**The `condition` argument overrides the default held values.** `condition = list(variable_name = value)` holds the named variable at a specific value. Variable names in `condition` are **unquoted** list element names (unlike `terms =`, where names are quoted strings). Values are numbers for interval variables or quoted category names for categorical variables. Use it when the default held values do not correspond to the context your research question concerns. The caption must always state what values were used.
 
-5. **`terms = c("x", "grouping_variable")` shows the relationship for multiple groups simultaneously.** In an additive model, the result is [parallel lines]{.important-text} --- the x-variable has the same estimated slope in every group. Parallel lines are the visual signature of an additive model, not a coincidence. `plot_model()` has additional capabilities not covered here --- a third variable in `terms` produces faceted panels, and bracket notation like `[meansd]` or `[value1, value2]` controls which specific values are shown for any term. These features become useful in the tutorials that follow --- Tutorials 18 and 20 build on them.
+**`terms = c("x", "grouping_variable")` shows the relationship for multiple groups simultaneously.** In an additive model, the result is [parallel lines]{.important-text} --- the x-variable has the same estimated slope in every group. Parallel lines are the visual signature of an additive model, not a coincidence. `plot_model()` has additional capabilities not covered here --- a third variable in `terms` produces faceted panels, and bracket notation like `[meansd]` or `[value1, value2]` controls which specific values are shown for any term. These features become useful in the tutorials that follow --- Tutorials 18 and 20 build on them.
 
-6. **A slope is the effect of its predictor.** [Effect]{.important-text} is used here in the statistical sense --- the expected change in the outcome for a one-unit increase, holding the others constant. The term implies nothing about whether one variable causes the other.
+**A slope is the change in Y per one unit of X**, holding the others constant, and it is often called the [effect]{.important-text} of its predictor, in a statistical sense that implies nothing about whether one variable causes the other. When one unit is not a sensible size of change, as for a predictor that runs from 0 to 1, multiply the slope by a realistic change instead.
 
-7. **A complete interpretation covers five things:** the pattern, the held values, specific predicted values and their difference, the [confidence interval]{.important-text} (the shaded band around the line, showing uncertainty in the expected outcome), and the connection to the hypothesis. Wide confidence intervals show that the expected outcomes are estimated less precisely at the displayed predictor profiles. The overlap between two intervals is not an interval for their difference, so it is not a significance test of the difference between predictions.
+**Reading a prediction plot means saying whether the predicted outcome rises or falls as the predictor increases, and by how much, in specific predicted values** --- and getting two features right: the [held values]{.important-text}, which say what kind of case the line describes, and the [confidence interval]{.important-text}, the shaded band, which shows how precisely each expected outcome is estimated. Wide confidence intervals show that the expected outcomes are estimated less precisely at the displayed predictor profiles. The overlap between two intervals is not an interval for their difference, so it is not a significance test of the difference between predictions.
 
 Together, Tutorials 14--16 provide the core workflow for linear regression. You can now estimate simple and multiple regression models, interpret coefficients, test hypotheses, assess model fit, and translate the results into substantively meaningful predictions and plots.
 
