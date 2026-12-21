@@ -21,7 +21,7 @@ Variable sources identified in the original documentation include:
 \item \code{effectiveness}: Kaufmann (2002).
 \item \code{gdppcap08}: World Bank.
 \item \code{gender_equal3}: World Values Survey.
-\item \code{regime_type3}: Cheibub's Democracy and Dictatorship dataset.
+\item \code{regime_type3}: Cheibub, Gandhi and Vreeland, Democracy and Dictatorship Revisited (2008 values).
 \item \code{unions}: International Labour Organization.
 }
 }
@@ -126,11 +126,16 @@ Missing values: 45.
 }
 
 \item{regime_type3}{
-Regime type from Cheibub's Democracy and Dictatorship dataset.
-Categories are \code{"Dictatorship"}, \code{"Parliamentary democ"}, and
-\code{"Presidential democ"}.
+Regime type in 2008, from Cheibub, Gandhi and Vreeland's Democracy
+and Dictatorship Revisited data (version 1, September 2009).
+Categories are \code{"Dictatorship"} (civilian, military and royal
+dictatorships), \code{"Parliamentary democ"}, and \code{"Presidential democ"}.
+Mixed (semi-presidential) democracies, such as France, have no
+category and are coded missing. Rebuilt in this package; the
+poliscidata original matched no single year of the source.
 Stored as a factor.
-Missing values: 34.
+Missing values: 29 (27 mixed democracies; Hong Kong and Palestine,
+which the source does not cover).
 }
 
 \item{unions}{

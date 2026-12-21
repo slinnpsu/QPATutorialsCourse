@@ -16,7 +16,7 @@
 # WHAT IT DOES
 # ------------
 # Copies poliscidata::world -- all 167 rows and 103 variables, no subsetting,
-# no derived columns -- into data/world.RData, with ONE repair.
+# no derived columns -- into data/world.RData, with TWO repairs.
 #
 # THE ONE REPAIR, added 4 August 2026
 # -----------------------------------
@@ -38,9 +38,34 @@
 # factor with duplicated levels. The scan is repeated below, so if poliscidata
 # ever ships another one, this script reports it rather than passing it on.
 #
-# This is the only place the copy is not verbatim. Keeping the repair here
-# rather than in a separate script means re-running this file cannot silently
-# reintroduce the bug.
+# THE SECOND REPAIR, added 20 December 2026: regime_type3
+# ------------------------------------------------------
+# poliscidata documents regime_type3 only as "Regime type (Cheibub's
+# Democracy Dictatorship dataset)", with no year. Compared country by
+# country with Cheibub, Gandhi and Vreeland's Democracy and Dictatorship
+# Revisited data (v1, September 2009), it matches no single year: the best
+# agreement is 2000, at 116 of 133 classified countries, and 2008 agrees on
+# 107. It also drops mixed (semi-presidential) democracies -- France among
+# them -- without saying so.
+#
+# The repair rebuilds regime_type3 from the 2008 `regime` codes of that
+# dataset, kept in data-raw/dd2008_regime.csv (one row per world country):
+#
+#     0 Parliamentary democracy  -> "Parliamentary democ"
+#     2 Presidential democracy   -> "Presidential democ"
+#     3, 4, 5 Civilian, military
+#       and royal dictatorship   -> "Dictatorship"
+#     1 Mixed democracy          -> NA (the variable has no category for it)
+#
+# Hong Kong and Palestine are not in the Cheibub data and are NA. The
+# result: Dictatorship 69, Parliamentary democ 34, Presidential democ 35,
+# NA 29 (27 mixed democracies, 2 not covered). The factor keeps its three
+# levels in the original order, so no tutorial code changes. The 2008
+# classification agrees with poliscidata's own democ_regime08.
+#
+# These two repairs are the only places the copy is not verbatim. Keeping
+# them here rather than in a separate script means re-running this file
+# cannot silently reintroduce either problem.
 #
 # SAFE TO RE-RUN: it writes the same object every time, and backs up any
 # existing data/world.RData first.
@@ -159,6 +184,30 @@ if ("democ" %in% broken) {
       "\nNothing to repair.\n\n")
 }
 
+# ------------------------------------------------- rebuild regime_type3
+
+dd_file <- file.path("data-raw", "dd2008_regime.csv")
+if (!file.exists(dd_file)) {
+  stop("No ", dd_file, " here, so regime_type3 cannot be rebuilt.\n",
+       "  Nothing was written -- read the second repair note at the head of ",
+       "this file.")
+}
+dd08 <- utils::read.csv(dd_file, stringsAsFactors = FALSE)
+if (!identical(dd08$country, as.character(world$country))) {
+  stop(dd_file, " does not list the world countries in the same order.\n",
+       "  Nothing was written.")
+}
+rt_levels <- levels(world$regime_type3)
+code <- dd08$dd_regime_2008
+world$regime_type3 <- factor(
+  ifelse(code %in% 0, "Parliamentary democ",
+  ifelse(code %in% 2, "Presidential democ",
+  ifelse(code %in% 3:5, "Dictatorship", NA))),
+  levels = rt_levels)
+cat("Rebuilt `regime_type3` from Cheibub 2008:\n")
+print(table(world$regime_type3, useNA = "ifany"))
+cat("\n")
+
 # ------------------------------------------- prove nothing else was touched
 
 changed <- names(world)[
@@ -167,8 +216,9 @@ changed <- names(world)[
           logical(1))
 ]
 
-if (length(changed) > 0 && !identical(changed, "democ")) {
-  stop("More than `democ` changed: ", paste(changed, collapse = ", "),
+if (length(setdiff(changed, c("democ", "regime_type3"))) > 0) {
+  stop("More than `democ` and `regime_type3` changed: ",
+       paste(changed, collapse = ", "),
        "\n  Nothing was written.")
 }
 cat("Columns changed from the poliscidata original:",
@@ -235,4 +285,9 @@ cat("Wrote", target, "--", nrow(world), "rows,", ncol(world), "variables.\n\n")
 # No tutorial changes. Every tutorial already reads `world` from this package,
 # poliscidata is already out of DESCRIPTION, and nothing in T1-T21 uses
 # `democ` -- so no number, grader, or figure is affected.
+#
+# The regime_type3 rebuild (20 December 2026) DOES change tutorial numbers:
+# T4 (the regime-type distribution), T7 (the gender-equality cross-tab) and
+# T12 (the chi-square and difference-of-proportions tests, and the Practice
+# 14 grader's counts) were updated in the same commit.
 # ---------------------------------------------------------------------------

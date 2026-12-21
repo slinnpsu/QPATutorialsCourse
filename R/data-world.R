@@ -99,11 +99,16 @@
 #'   }
 #'
 #'   \item{regime_type3}{
-#'     Regime type from Cheibub's Democracy and Dictatorship dataset.
-#'     Categories are `"Dictatorship"`, `"Parliamentary democ"`, and
-#'     `"Presidential democ"`.
+#'     Regime type in 2008, from Cheibub, Gandhi and Vreeland's Democracy
+#'     and Dictatorship Revisited data (version 1, September 2009).
+#'     Categories are `"Dictatorship"` (civilian, military and royal
+#'     dictatorships), `"Parliamentary democ"`, and `"Presidential democ"`.
+#'     Mixed (semi-presidential) democracies, such as France, have no
+#'     category and are coded missing. Rebuilt in this package; the
+#'     poliscidata original matched no single year of the source.
 #'     Stored as a factor.
-#'     Missing values: 34.
+#'     Missing values: 29 (27 mixed democracies; Hong Kong and Palestine,
+#'     which the source does not cover).
 #'   }
 #'
 #'   \item{unions}{
@@ -136,7 +141,7 @@
 #'   \item `effectiveness`: Kaufmann (2002).
 #'   \item `gdppcap08`: World Bank.
 #'   \item `gender_equal3`: World Values Survey.
-#'   \item `regime_type3`: Cheibub's Democracy and Dictatorship dataset.
+#'   \item `regime_type3`: Cheibub, Gandhi and Vreeland, Democracy and Dictatorship Revisited (2008 values).
 #'   \item `unions`: International Labour Organization.
 #' }
 #'
