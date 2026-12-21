@@ -96,8 +96,8 @@ tutorial_options(exercise.checker = gradethis::grade_learnr,
 options(lifecycle_verbosity = "quiet")
 knitr::opts_chunk$set(error = TRUE)
 data("qog", package = "QPATutorialsCourse")
-qog$rights[qog$fh_pr <= 2] <- 0
-qog$rights[qog$fh_pr >  2] <- 1
+qog$rights[qog$fh_pr <= 2] <- 1
+qog$rights[qog$fh_pr >  2] <- 0
 qog$rights_f <- factor(qog$rights, labels = c("Few Rights", "Many Rights"))
 data("counties", package = "QPATutorialsCourse")
 model_int <- lm(dem2p_percent ~ mortality_risk_25_45 * wage_growth +
@@ -174,7 +174,7 @@ qpa_terms_msg <- function(got, want) {
 
 ## The Prediction Strategy for Interaction Models
 
-Every prediction plot involves a choice: which predictor goes on the x-axis, and what values do the others take? Tutorial 16 makes that choice for additive models. For an additive model, the second choice was mostly a communication decision. Predictions for Southern states at average poverty and proportion non-white, or for Western states at the same values, differ in where the line sits but not in how steep it is. The association between the x-axis predictor and the outcome is the same regardless of the baseline. That is the defining feature of an additive model: one set of estimated associations, visible from any angle.
+Every prediction plot involves a choice: which predictor goes on the x-axis, and what values do the others take? Tutorial 16 makes that choice for additive models. For an additive model, the second choice was mostly a communication decision. Predictions for Southern states at average poverty and proportion non-white, or for Western states at the same values, differ in where the line sits but not in how steep it is. The association between the x-axis predictor and the outcome is the same regardless of the baseline. That is the defining feature of an additive model: one set of estimated associations, the same whatever values the other predictors are held at.
 
 Interaction models change that. When two variables interact, the estimated association between one of them and the outcome genuinely differs depending on the value of the other. It is not that the line shifts up or down --- the line itself is steeper or shallower. Choosing held values is no longer just a communication decision; it is a substantive one. A prediction plot at low wage growth shows a different association between mortality risk and Clinton's vote than a plot at high wage growth --- not because the baseline differs, but because the model says the association differs there.
 
@@ -184,7 +184,7 @@ Note that interactions are symmetric: either variable can go on the x-axis or se
 
 ### When Both Interacting Predictors Are Interval Variables
 
-Both variables vary continuously, so there are no natural groups for comparison. Instead, you choose specific, meaningful values of one variable to use as anchors --- typically the 25th percentile, mean, and 75th percentile. At each anchor, you ask: when the other variable moves from low to high, how much does the predicted outcome change? That difference is the model's answer to "how strong is the association here?" Comparing those differences across your chosen anchors reveals whether and how the interaction changes the relationship.
+Both variables vary continuously, so there are no natural groups for comparison. Instead, you choose specific, meaningful values of one variable --- for example, one standard deviation below the mean, the mean, and one standard deviation above it. At each of those values, you ask: when the other variable moves from low to high, how much does the predicted outcome change? That difference is the model's answer to "how strong is the association here?" Comparing those differences across your chosen values reveals whether and how the interaction changes the relationship.
 
 For the plot, you put one variable on the x-axis and show the other at selected values as separate lines. A shorthand explained in the "From Strategy to Code" section automatically draws three lines at the mean minus 1 SD, the mean, and the mean plus 1 SD. If the lines are not parallel --- if the association is steeper for one line than for another --- the interaction is visible directly.
 
@@ -195,7 +195,7 @@ When one variable is categorical, natural groups exist. But in an interaction mo
 - **Comparison 1** fixes the interval predictor at its mean and computes one predicted value per category. This shows who leads at a typical level of the interval predictor and by how much.
 - **Comparison 2** fixes the categorical variable at the category of greatest theoretical interest and varies the interval predictor from low to high. This shows how much the interval predictor matters within that group.
 
-Together, Comparison 1 establishes the starting position and Comparison 2 establishes the trajectory. For the plot, you put the interval variable on the x-axis and use the categorical variable to produce separate colored lines --- one per category.
+Together, Comparison 1 shows the group difference at a typical value of the interval predictor and Comparison 2 shows how the prediction changes within a group. For the plot, you put the interval variable on the x-axis and use the categorical variable to produce separate colored lines --- one per category.
 
 ## Interpreting Interaction Plots
 
@@ -207,7 +207,7 @@ Once you have your predicted differences and your plot, the five-component frame
 
 ## From Strategy to Code
 
-Now that the strategy is clear, here is the syntax from Tutorial 16 that puts it into practice. Two functions do the work: `predict()` computes specific model-implied outcomes for cases you define, and `plot_model()` from the [sjPlot]{.package-name} package sweeps across the full range of a predictor and draws those predictions as a continuous line. The two functions are complementary --- `predict()` gives you the concrete numbers that anchor your interpretation, and `plot_model()` makes the full conditional relationship visible. If you need a reminder of how they were introduced, the examples in Tutorial 16 walk through them in detail.
+Now that the strategy is clear, here is the syntax from Tutorial 16 that carries it out. Two functions are needed: `predict()` computes specific model-implied outcomes for cases you define, and `plot_model()` from the [sjPlot]{.package-name} package computes predictions across the full range of a predictor and draws them as a continuous line. The two functions are complementary --- `predict()` gives you the concrete numbers for your interpretation, and `plot_model()` makes the full conditional relationship visible. If you need a reminder of how they were introduced, the examples in Tutorial 16 walk through them in detail.
 
 ### Computing Predicted Values with `predict()`
 
@@ -223,13 +223,13 @@ predict(model_object, newdata = data.frame(
 
 The output is a single number in the units of the outcome variable.
 
-How you specify each predictor's value depends on its type. For an interval variable, supply a number directly --- `wage_growth = 4.3` --- or use `mean(data$variable, na.rm = TRUE)` to hold it at the sample mean. For a categorical variable coded as a factor, use `factor("Level Name", levels = levels(data$variable))`. Factor variables in R carry metadata about all their possible levels; the explicit `factor()` construction attaches the full level set that the model predicts, which avoids edge cases where R cannot determine the levels from context alone.
+How you specify each predictor's value depends on its type. For an interval variable, supply a number directly --- `wage_growth = 4.3` --- or use `mean(data$variable, na.rm = TRUE)` to hold it at its mean in the data. For a categorical variable coded as a factor, use `factor("Level Name", levels = levels(data$variable))`. Factor variables in R carry metadata about all their possible levels; the explicit `factor()` construction attaches the full level set that the model predicts, which avoids edge cases where R cannot determine the levels from context alone.
 
 To compare two cases, write two separate `predict()` calls, changing only the values that differ between them. Everything else stays identical.
 
 ### Visualizing with `plot_model()`
 
-`plot_model()` from the [sjPlot]{.package-name} package sweeps across the full range of a predictor and draws the model's predicted values as a continuous line or a set of points with confidence intervals. Because `plot_model()` returns a ggplot object, any ggplot layer --- including `labs()`, `theme()`, and others --- can be chained to it with `+`.
+`plot_model()` from the [sjPlot]{.package-name} package computes predictions across the full range of a predictor and draws the model's predicted values as a continuous line or a set of points with confidence intervals. Because `plot_model()` returns a ggplot object, any ggplot layer --- including `labs()`, `theme()`, and others --- can be chained to it with `+`.
 
 The `type = "pred"` argument requests a prediction plot rather than a coefficient plot. The `terms =` argument names the predictor(s) to display; unlike most R arguments, variable names here are **character strings in quotes**. `axis.title = c("x label", "y label")` labels the axes, x first then y.
 
@@ -241,7 +241,7 @@ To override any default held value, use the `condition` argument, introduced in 
 
 ## Example 1: Mortality Risk, Wage Growth, and Clinton's Vote
 
-Does the estimated association between county-level mortality risk and Clinton's vote depend on local economic conditions? Tutorial 17's first example estimates exactly that: an interaction between two interval variables --- **mortality_risk_25_45** and **wage_growth** --- predicting Clinton's share of the two-party vote (**dem2p_percent**). The model is available here as **model_int**.
+Does the estimated association between county-level mortality risk and Clinton's vote depend on local economic conditions? Tutorial 17's first example estimates exactly that: an interaction between two interval variables --- **mortality_risk_25_45** and **wage_growth** --- predicting Clinton's percentage of the two-party vote (**dem2p_percent**). The model is available here as **model_int**.
 
 The theoretical argument from Tutorial 17: in counties where wages are growing, residents may see economic opportunity as available to those willing to work and attribute poor health outcomes to individual choices --- weakening the connection between community health and political backlash. In counties where wages are stagnant or declining, those same health outcomes may feel more like a structural failure --- producing a stronger political response against the incumbent party's candidate. If this reasoning is right, the estimated association between mortality risk and Clinton's vote should be more negative where wage growth is lower, and less negative where wage growth is higher. Tutorial 17 found the opposite; the plots below show what that reversal looks like.
 
@@ -281,25 +281,25 @@ stargazer(model_int,
 - At low wage growth (≈ −0.35, one standard deviation below the mean): −2.494 + (−0.139)(−0.35) ≈ **−2.45**
 - At high wage growth (≈ 9.0, one standard deviation above the mean): −2.494 + (−0.139)(9.0) ≈ **−3.74**
 
-These are per-unit figures from the coefficient table. In Tutorial 17, these conditional slopes described how sharply Clinton's predicted vote changes with mortality risk at different wage growth values. Here, we translate those slopes into predicted vote shares and predicted differences for realistic county profiles.
+These are per-unit figures from the coefficient table. In Tutorial 17, these conditional slopes described how sharply Clinton's predicted vote changes with mortality risk at different wage growth values. Here, we translate those slopes into predicted percentages of the vote and predicted differences for realistic county profiles.
 
 ### Obtain Specific Predicted Values
 
 Following the interval × interval strategy: we compute two predicted values at each of two wage growth levels --- holding all other predictors at their means --- to make the changing predicted difference concrete.
 
-**Comparison 1** fixes wage growth at a low value (≈ −4.7, 25th percentile) and varies mortality risk from 2.0 (near its 25th percentile) to 5.0 (near its 75th percentile), holding all controls at their means. The difference between the two predicted values is the model-implied change in Clinton's predicted vote when mortality risk moves from low to high in counties with weak or declining wages.
+**Comparison 1** fixes wage growth at a low value (≈ −0.35, one standard deviation below the mean) and varies mortality risk from 2.0 to 5.0, a range that covers most counties (88% fall between them), holding all controls at their means. The difference between the two predicted values is the model-implied change in Clinton's predicted vote when mortality risk moves from low to high in counties with weak or declining wages.
 
-**Comparison 2** does the same at a high wage growth value (≈ 12.7, 75th percentile). Comparing the two predicted differences --- one from Comparison 1, one from Comparison 2 --- shows directly how much the interaction changes the relationship between mortality risk and Clinton's vote across different economic contexts.
+**Comparison 2** does the same at a high wage growth value (≈ 9.0, one standard deviation above the mean). Comparing the two predicted differences --- one from Comparison 1, one from Comparison 2 --- shows directly how much the interaction changes the relationship between mortality risk and Clinton's vote across different economic contexts.
 
 **Run and observe 1: Compute four predicted values for model_int**
 
 Run the code and note the difference between the two predicted values within each comparison before answering the question below.
 
 ```{r exercise-predict-int, exercise=TRUE, exercise.cap="Run and observe 1"}
-# Comparison 1: mortality risk slope at low wage growth (-4.7)
+# Comparison 1: mortality risk slope at low wage growth (-0.35)
 predict(model_int, newdata = data.frame(
   mortality_risk_25_45  = 2.0,
-  wage_growth           = -4.7,
+  wage_growth           = -0.35,
   college_grad_percent  = mean(counties$college_grad_percent,  na.rm = TRUE),
   hispanic_percent      = mean(counties$hispanic_percent,       na.rm = TRUE),
   white_percent         = mean(counties$white_percent,          na.rm = TRUE),
@@ -307,17 +307,17 @@ predict(model_int, newdata = data.frame(
 ))
 predict(model_int, newdata = data.frame(
   mortality_risk_25_45  = 5.0,
-  wage_growth           = -4.7,
+  wage_growth           = -0.35,
   college_grad_percent  = mean(counties$college_grad_percent,  na.rm = TRUE),
   hispanic_percent      = mean(counties$hispanic_percent,       na.rm = TRUE),
   white_percent         = mean(counties$white_percent,          na.rm = TRUE),
   Black_percent         = mean(counties$Black_percent,          na.rm = TRUE)
 ))
 
-# Comparison 2: mortality risk slope at high wage growth (12.7)
+# Comparison 2: mortality risk slope at high wage growth (9.0)
 predict(model_int, newdata = data.frame(
   mortality_risk_25_45  = 2.0,
-  wage_growth           = 12.7,
+  wage_growth           = 9.0,
   college_grad_percent  = mean(counties$college_grad_percent,  na.rm = TRUE),
   hispanic_percent      = mean(counties$hispanic_percent,       na.rm = TRUE),
   white_percent         = mean(counties$white_percent,          na.rm = TRUE),
@@ -325,7 +325,7 @@ predict(model_int, newdata = data.frame(
 ))
 predict(model_int, newdata = data.frame(
   mortality_risk_25_45  = 5.0,
-  wage_growth           = 12.7,
+  wage_growth           = 9.0,
   college_grad_percent  = mean(counties$college_grad_percent,  na.rm = TRUE),
   hispanic_percent      = mean(counties$hispanic_percent,       na.rm = TRUE),
   white_percent         = mean(counties$white_percent,          na.rm = TRUE),
@@ -342,7 +342,7 @@ question("Your four predicted values give you two predicted differences: the mod
   correct = "Right. The predicted difference is larger at high wage growth --- mortality risk predicts a bigger drop where wages are growing faster.",
   answer("The predicted drop in Clinton's vote as mortality risk rises is larger in counties with high wage growth than in counties with low wage growth",
          correct = TRUE,
-         message = "Subtracting within each comparison: in Comparison 1 (low wage growth, ≈ −4.7), moving from mortality risk 2.0 to 5.0 predicts a drop of about 5.5 percentage points. In Comparison 2 (high wage growth, ≈ 12.7), the same move predicts a drop of about 12.7 percentage points. The interaction changes the predicted difference by about 7 percentage points across those two wage growth levels --- exactly what the interaction coefficient of −0.139 quantifies per unit of wage growth."),
+         message = "Subtracting within each comparison: in Comparison 1 (low wage growth, ≈ −0.35), moving from mortality risk 2.0 to 5.0 predicts a drop of about 7.3 percentage points. In Comparison 2 (high wage growth, ≈ 9.0), the same move predicts a drop of about 11.2 percentage points. The interaction changes the predicted difference by about 3.9 percentage points across those two wage growth levels --- exactly what the interaction coefficient of −0.139 quantifies per unit of wage growth."),
   answer("The predicted change in Clinton's vote is nearly identical in both comparisons, suggesting wage growth does not meaningfully change the relationship between mortality risk and Clinton's vote",
          message = "Compute the within-comparison differences: subtract the first predicted value from the second in each comparison. The two differences are substantially different, reflecting the significant interaction from Tutorial 17."),
   answer("Comparison 1 shows the predicted change for low-mortality-risk counties and Comparison 2 shows it for high-mortality-risk counties --- the comparisons are about different types of counties, not different wage growth contexts",
@@ -489,13 +489,13 @@ question("Which statement best describes how the predicted drop in Clinton's vot
   correct = "Right. The predicted drop is largest where wage growth is highest --- steep enough that the lines cross.",
   answer("The predicted drop is largest in high-wage-growth counties and smallest in low-wage-growth counties",
          correct = TRUE,
-         message = "The green line (highest wage growth ≈ 9%) falls most steeply, the red line (lowest wage growth ≈ −0.35%) falls least steeply. Because the green line starts highest and falls fastest, the three lines converge and cross at about 5% mortality risk, then reopen with the order reversed. Below that point high-wage-growth counties are predicted highest; above it, lowest."),
+         message = "The green line (highest wage growth ≈ 9%) falls most steeply, the blue line (lowest wage growth ≈ −0.35%) falls least steeply. Because the green line starts highest and falls fastest, the three lines converge and cross at about 5.4% mortality risk, after which the gaps widen again with the order reversed. Below that point high-wage-growth counties are predicted highest; above it, lowest."),
   answer("The predicted drop is the same in all three wage growth groups --- the lines are parallel",
-         message = "Look at how much each line falls from the left to the right edge of the plot. The three falls are different sizes --- the lines are not parallel, which is the whole point of the interaction."),
-  answer("The predicted drop is largest in low-wage-growth counties --- economic hardship amplifies the association between mortality risk and Clinton's vote",
-         message = "Check which line is steepest. The red line (lowest wage growth) is the shallowest; the green line (highest wage growth) is the steepest. The interaction coefficient is negative, meaning higher wage growth produces a more negative predicted difference in the fitted model."),
+         message = "Look at how much each line falls from the left to the right edge of the plot. The three falls are different sizes --- the lines are not parallel, which is what the interaction implies."),
+  answer("The predicted drop is largest in low-wage-growth counties --- economic hardship strengthens the association between mortality risk and Clinton's vote",
+         message = "Check which line is steepest. The blue line (lowest wage growth) is the shallowest; the green line (highest wage growth) is the steepest. The interaction coefficient is negative, meaning higher wage growth produces a more negative predicted difference in the fitted model."),
   answer("The lines converge as mortality risk increases, showing that the wage growth difference in predicted Clinton vote disappears at high mortality risk",
-         message = "They do converge at first --- but only until about 5% mortality risk, where they cross. Past that point the gap reopens with the ranking reversed, so the difference does not disappear. It changes sign."),
+         message = "They do converge at first --- but only until about 5.4% mortality risk, where they cross. Past that point the gap reopens with the ranking reversed, so the difference does not disappear. It changes sign."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
   try_again = "Which line falls most steeply from left to right? And check whether the lines stay in the same order across the whole plot."
@@ -509,27 +509,27 @@ question("Using the mean wage growth line, approximately what is the predicted C
   correct = "Right. About 35% at low mortality risk and about 20% at high --- a drop of roughly 15 points. All controls at their means.",
   answer("About 35% at mortality risk 2.5 and about 20% at 7.5 --- a drop of 15 points, with all controls held at their means",
          correct = TRUE,
-         message = "Reading from the blue (mean wage growth) line: at mortality risk 2.5 the predicted vote is near 35%, and at 7.5 it is near 20%. The 15-point drop across a realistic range of mortality risk makes the predicted difference concrete. The caption confirms that college graduation rate, Hispanic, white, and Black percentages are all held at their means."),
+         message = "Reading from the orange-red (mean wage growth) line: at mortality risk 2.5 the predicted vote is near 35%, and at 7.5 it is near 20%. The 15-point drop across this wide range of mortality risk makes the predicted difference concrete. The caption confirms that college graduation rate, Hispanic, white, and Black percentages are all held at their means."),
   answer("The plot does not show specific values --- only the direction of the relationship can be read from it",
          message = "The y-axis has a numerical scale and the lines are continuous --- you can read approximate predicted values at any mortality risk level by finding the x-axis value, tracing up to the line, and reading the y-axis. Specific predicted values are one of the five required components of a complete interpretation."),
   answer("At mortality risk 2.5 the predicted vote is approximately 47% and at 7.5 approximately 20% --- a drop of about 27 percentage points; the caption states all control variables are held at their means",
          message = "Check the y-axis scale more carefully at those two x-axis positions for the mean wage growth line. The line sits closer to 35% at the low end and 20% at the high end --- a drop of about 15 points, not 27."),
   answer("The predicted vote is approximately 30% at both values --- the mean wage growth line is essentially flat",
-         message = "All three lines slope downward --- none is flat. Trace the mean wage growth line (blue) from mortality risk 2.5 to 7.5 and read the y-axis values at each point."),
+         message = "All three lines slope downward --- none is flat. Trace the mean wage growth line (orange-red) from mortality risk 2.5 to 7.5 and read the y-axis values at each point."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "Find mortality risk = 2.5 on the x-axis, trace up to the blue (mean) line, and read the y-axis. Repeat at mortality risk = 7.5."
+  try_again = "Find mortality risk = 2.5 on the x-axis, trace up to the orange-red (mean) line, and read the y-axis. Repeat at mortality risk = 7.5."
 )
 ```
 
 **Apply 6: Read the confidence bands**
 
 ```{r quiz-predplot-int-uncertainty, echo=FALSE}
-question("Look at the confidence bands in the plot. Where are the expected vote shares estimated more and less precisely?",
-  correct = "Right. Bands are narrower at low mortality risk and wider at high mortality risk --- the expected vote shares are estimated more precisely at the low end.",
+question("Look at the confidence bands in the plot. Where are the expected percentages of the vote estimated more and less precisely?",
+  correct = "Right. Bands are narrower at low mortality risk and wider at high mortality risk --- the expected percentages of the vote are estimated more precisely at the low end.",
   answer("The bands are narrower at low mortality risk and wider at high, so predictions are more precise at the low end",
          correct = TRUE,
-         message = "Band width reflects uncertainty around the expected outcome for counties with each predictor profile. At low mortality risk, the bands are narrow, so the model estimates the average vote share for those counties more precisely. At high mortality risk, the bands widen, indicating greater uncertainty."),
+         message = "Band width reflects uncertainty around the expected outcome for counties with each predictor profile. At low mortality risk, the bands are narrow, so the model estimates the expected percentage of the vote for those counties more precisely. At high mortality risk, the bands widen, indicating greater uncertainty."),
   answer("The bands are equally wide across the full mortality risk range, so the uncertainty in the predicted values is the same at every point",
          message = "Look at the left and right ends of the plot. The bands are visibly narrower at low mortality risk and wider at high mortality risk --- confidence bands for prediction plots are typically narrower where data are denser and wider where data are sparser."),
   answer("The bands are widest at low mortality risk where the lines are most separated, confirming the interaction is most reliable at the high end of the scale",
@@ -538,25 +538,25 @@ question("Look at the confidence bands in the plot. Where are the expected vote 
          message = "Confidence bands in a prediction plot reflect uncertainty around the expected outcome at each specific predictor profile, not overall model fit. R-squared is a single number summarizing overall fit; the bands vary across the x-axis depending on data density and the covariance structure of the estimates."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "Look at the left side of the plot versus the right side. Where are the bands narrowest, indicating more precise estimates of the expected vote share? Where do the bands widen, indicating less precision?"
+  try_again = "Look at the left side of the plot versus the right side. Where are the bands narrowest, indicating more precise estimates of the expected percentage of the vote? Where do the bands widen, indicating less precision?"
 )
 ```
 
 ### What We Learned About Mortality Risk, Wage Growth, and the Vote
 
-The interaction plot makes visible what the coefficient table only hints at: the predicted change in Clinton's vote as mortality risk increases is not the same everywhere --- it varies with local economic conditions. Whether this reflects the political meaning of health outcomes differing under different economic conditions is a substantive question the regression cannot answer; it establishes the estimated pattern, not the mechanism.
+The interaction plot shows what the coefficient table does not show directly: the predicted change in Clinton's vote as mortality risk increases is not the same everywhere --- it varies with local economic conditions. Whether this reflects the political meaning of health outcomes differing under different economic conditions is a substantive question the regression cannot answer; it establishes the estimated pattern, not the mechanism.
 
-Here is what a complete interpretation looks like, working through all six components from the Interpreting Interaction Plots section above:
+The box below is an example write-up of the plot --- one way it could be reported in a paper --- covering all six components from the Interpreting Interaction Plots section above.
 
-::: {.research-example}
-*As mortality risk increases, predicted Clinton two-party vote share declines in all three wage growth groups, but the steepness of that decline differs. All control variables are held at their means throughout. At low mortality risk (≈ 2.5%), the three lines are clearly separated and ordered by wage growth: counties at high wage growth (≈ 9%) are predicted to give Clinton about 37% of the two-party vote, counties at the mean (≈ 4.3%) about 35%, and counties at low wage growth (≈ −0.35%) about 33%. As mortality risk rises to approximately 7.5%, all three fall to around 18 to 21% --- and the order reverses. The high-wage-growth line, highest at low mortality risk, is now the lowest; the low-wage-growth line is now the highest. That reversal is what the interaction amounts to: the lines are not merely converging on a common value, they are crossing, because the mortality-risk slope is steeper where wage growth is stronger. The confidence bands also widen substantially, indicating greater uncertainty about the expected vote shares at high mortality risk. The interaction is statistically significant, but it runs against the argument that motivated it: the predicted decline is steepest where wage growth is strongest, not weakest. One possibility is that rising wages sharpen the contrast between apparent prosperity and persistent poor health; another is that county wage growth is an average, so high mortality alongside rising wages may mark places where the gains are unevenly shared. Distinguishing those would require evidence this model does not contain.*
+::: {.write-up}
+As mortality risk increases, Clinton's predicted percentage of the two-party vote declines in all three wage growth groups, but the steepness of that decline differs. All control variables are held at their means throughout. At low mortality risk (≈ 2.5%), the three lines are clearly separated and ordered by wage growth: counties at high wage growth (≈ 9%) are predicted to give Clinton about 37% of the two-party vote, counties at the mean (≈ 4.3%) about 35%, and counties at low wage growth (≈ −0.35%) about 33%. As mortality risk rises to approximately 7.5%, all three fall to around 18 to 21% --- and the order reverses. The high-wage-growth line, highest at low mortality risk, is now the lowest; the low-wage-growth line is now the highest. That reversal is what the interaction amounts to: the lines are not merely converging on a common value, they are crossing, because the mortality-risk slope is steeper where wage growth is stronger. The confidence bands also widen substantially, indicating greater uncertainty about the expected percentages of the vote at high mortality risk. The interaction is statistically significant, but it runs against the argument that motivated it: the predicted decline is steepest where wage growth is strongest, not weakest. One possibility is that where wages are rising, persistent poor health is more noticeable; another is that county wage growth is an average, so high mortality alongside rising wages may identify places where the gains go to some residents and not to others. Distinguishing those would require evidence this model does not contain.
 :::
 
 ## Example 2: Political Rights, Trade Openness, and Environmental Performance
 
 Does the estimated association between international trade and environmental performance depend on a country's political context? Tutorial 17's second example estimates exactly that: a categorical × interval interaction between trade openness (**ipi_tradeopen**) and political rights status (**rights_f**), predicting environmental performance (**epi_epi**). The model is available here as **model_env**.
 
-The theoretical argument from Tutorial 17: in countries with many political rights, civil society, free media, and political competition give citizens tools to hold governments and firms accountable for environmental outcomes regardless of trade levels. In countries with few political rights, those domestic accountability mechanisms are weak or absent. International economic integration may serve as one of the few external pressures that can improve environmental behavior --- making the trade-environment association stronger where domestic accountability is limited.
+The theoretical argument from Tutorial 17: in countries with many political rights, civil society, free media, and political competition give citizens ways to hold governments and firms accountable for environmental outcomes regardless of trade levels. In countries with few political rights, those domestic accountability mechanisms are weak or absent. International economic integration may serve as one of the few external pressures that can improve environmental behavior --- making the trade-environment association stronger where domestic accountability is limited.
 
 ::: {.hypothesis}
 The estimated association between trade openness and environmental performance is stronger in countries with few political rights than in countries with many political rights.
@@ -584,8 +584,8 @@ stargazer(model_env,
 
 **Reading the conditional slopes from the table.** Tutorial 17 computes:
 
-- **Few Rights slope** (reference group, main effect only): approximately **4.75** per unit of trade openness
-- **Many Rights slope** (main effect + interaction): 4.75 + (−4.63) ≈ **0.12** per unit of trade openness
+- **Few Rights slope** (reference group, main effect only): approximately **0.12** per unit of trade openness
+- **Many Rights slope** (main effect + interaction): 0.12 + 4.63 ≈ **4.75** per unit of trade openness
 
 In Tutorial 17, these conditional slopes showed how the trade-openness association differs by rights status. Here, predicted values show what those different slopes imply for countries at substantively meaningful levels of trade openness.
 
@@ -595,7 +595,7 @@ Following the categorical × interval strategy, two comparisons anchor the inter
 
 **Comparison 1** asks: at average trade openness (**ipi_tradeopen** ≈ 7.77) and average economic freedom (**hf_efiscore** ≈ 60.26), how much does **epi_epi** differ between Few Rights and Many Rights countries? This shows which group leads at a typical level of trade openness.
 
-**Comparison 2** asks: within Few Rights countries at average economic freedom, how much does **ipi_tradeopen** matter? Following the categorical × interval strategy from the Prediction Strategy section, this comparison fixes the categorical variable at the category of greatest theoretical interest --- Few Rights, where the interaction hypothesis predicts the steepest association --- and varies the interval predictor from low (6.9, the 25th percentile) to high (9.4, the 75th percentile). The difference between the two predicted values captures the estimated association within that group across a realistic range of trade openness.
+**Comparison 2** asks: within Few Rights countries at average economic freedom, how much does **ipi_tradeopen** matter? Following the categorical × interval strategy from the Prediction Strategy section, this comparison fixes the categorical variable at the category of greatest theoretical interest --- Few Rights, where the interaction hypothesis predicts the steepest association --- and varies the interval predictor from low (6.9, the 25th percentile) to high (9.4, the 75th percentile). The difference between the two predicted values measures the estimated association within that group across a realistic range of trade openness.
 
 The first call has partial starter code with a blank to fill in; the remaining three are yours to write from scratch.
 
@@ -730,19 +730,19 @@ grade_this({
 
 ```{r quiz-predict-env, echo=FALSE}
 question("Your four predicted values show the interaction pattern concretely. Which statement best describes what Comparison 1 and Comparison 2 together reveal?",
-  correct = "Right. Who leads at the mean, and how steep the Few Rights slope is.",
-  answer("At mean trade openness Few Rights countries are predicted to outperform Many Rights; within Few Rights, moving from low to high trade openness predicts a large further increase",
+  correct = "Right. Who leads at the mean, and how flat the Few Rights slope is.",
+  answer("At mean trade openness Many Rights countries are predicted to outperform Few Rights; within Few Rights, moving from low to high trade openness predicts almost no change",
          correct = TRUE,
-         message = "Comparison 1 is a snapshot of the group difference at the mean --- it shows who leads and by how much at a typical trade level. Comparison 2 isolates the Few Rights slope across a realistic range of trade openness. Together they tell the story the interaction plot will show continuously."),
+         message = "Comparison 1 gives the group difference at the mean --- it shows which group is predicted higher, and by how much, at a typical trade level. Comparison 2 isolates the Few Rights slope across a realistic range of trade openness, and shows that it is nearly flat. Together they tell the story the interaction plot will show continuously."),
   answer("The two comparisons show the same pattern --- both Comparison 1 and Comparison 2 describe the group difference between Few Rights and Many Rights countries at different trade openness levels",
          message = "They answer different questions. Comparison 1 shows the predicted group difference at one trade openness value. Comparison 2 shows how much trade openness itself matters within the Few Rights group. Both are needed to characterize the full interaction pattern."),
   answer("Comparison 1 is a formal significance test of whether the **rights_f** main effect is statistically significant, while Comparison 2 tests whether trade openness matters overall",
          message = "Neither comparison is a significance test. Both are model-implied predicted differences at specific covariate values. The statistical evidence for the interaction comes from the coefficient p-value."),
   answer("Many Rights countries are always predicted to outperform Few Rights countries on environmental performance regardless of the trade openness level",
-         message = "Comparison 1 shows Few Rights countries are predicted to outperform Many Rights countries at mean trade openness. The advantage of political rights is largest at low trade openness; as trade rises, the steep Few Rights slope closes and reverses the gap."),
+         message = "Comparison 1 shows Many Rights countries are predicted to outperform Few Rights countries at mean trade openness, but not at every level: below a trade openness score of about 6.3, Few Rights countries are predicted to score higher, because the Many Rights line is much steeper."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
-  try_again = "Comparison 1 shows position (who leads at the mean); Comparison 2 shows trajectory (how steep is the Few Rights slope). What does each tell you?"
+  try_again = "Comparison 1 shows which group is predicted higher at the mean; Comparison 2 shows how steep the Few Rights line is. What does each tell you?"
 )
 ```
 
@@ -752,7 +752,7 @@ Before looking at the full interaction, let's see the Few Rights predicted assoc
 
 **Run and observe 9: Few Rights predicted association**
 
-```{r exercise-predplot-trade, exercise=TRUE, exercise.cap="Run and observe 9", fig.alt="Predicted environmental performance against trade openness for Few Rights countries. A straight line rises from left to right: about 32.9 at a trade openness of 2, 42.4 at 4, 51.9 at 6, 61.4 at 8 and 70.9 at 10. A shaded confidence band follows the line, widest at the left at about 20.8 to 45.1 at a trade openness of 2, and narrowing toward the right to about 67.1 to 74.7 at 10. Observed trade openness runs from 1 to 10."}
+```{r exercise-predplot-trade, exercise=TRUE, exercise.cap="Run and observe 9", fig.alt="Predicted environmental performance against trade openness for Few Rights countries. A nearly flat straight line: about 52.9 at a trade openness of 2, 53.1 at 4, 53.4 at 6, 53.6 at 8 and 53.9 at 10. A shaded confidence band follows the line, widest at the left at about 46.5 to 59.2 at a trade openness of 2, about 51.2 to 56.1 at 8, and 50.1 to 57.6 at 10. Observed trade openness runs from 1 to 10."}
 plot_model(model_env,
            type = "pred",
            terms = "ipi_tradeopen",
@@ -767,13 +767,13 @@ plot_model(model_env,
 **Apply 10: Interpret the Few Rights predicted association**
 
 ```{r quiz-trade-interpret, echo=FALSE}
-question("The prediction plot shows a steep upward line for Few Rights countries. Which statement best describes what it shows?",
-  correct = "Right. A steep positive estimated association for the Few Rights reference group.",
-  answer("For Few Rights countries, the model predicts a large rise in environmental performance across the range",
+question("The prediction plot shows a nearly flat line for Few Rights countries. Which statement best describes what it shows?",
+  correct = "Right. A near-zero estimated association for the Few Rights reference group.",
+  answer("For Few Rights countries, the model predicts almost no change in environmental performance across the range of trade openness",
          correct = TRUE,
-         message = "The Few Rights estimated association is approximately 4.75 EPI points per unit of trade openness, against a near-flat 0.12 for Many Rights countries."),
-  answer("The upward line means trade openness causes better environmental outcomes in Few Rights countries",
-         message = "A positive estimated association is not evidence of causation. Trade openness may be correlated with other factors that also predict better environmental performance."),
+         message = "The Few Rights estimated association is approximately 0.12 EPI points per unit of trade openness, against a steep 4.75 for Many Rights countries."),
+  answer("The flat line shows that trade openness cannot affect environmental outcomes in Few Rights countries",
+         message = "A near-zero estimated association, estimated with uncertainty, does not establish that no relationship exists, and a regression of this kind makes no causal claim either way."),
   answer("This plot shows the trade openness association averaged across both rights groups, not just Few Rights",
          message = "Because Few Rights is the reference category, `plot_model()` holds **rights_f** at Few Rights by default. This shows the Few Rights association only, not an average across both groups."),
   answer("The line would be identical for Many Rights countries because the model estimates one trade openness coefficient",
@@ -790,7 +790,7 @@ There are two ways to display the interaction: categorical variable on the x-axi
 
 **Run and observe 11: Rights status on the x-axis**
 
-```{r exercise-predplot-int1, exercise=TRUE, exercise.cap="Run and observe 11", fig.alt="Predicted environmental performance with political rights status on the horizontal axis, in two categories labeled Few Rights and Many Rights. At each category three predicted values are plotted as points with vertical confidence intervals, one for each of three trade-openness values, about 5.8, 7.8 and 9.8. For Few Rights the predictions are about 50.9, interval 45.2 to 56.5; about 60.3, interval 57.3 to 63.3; and about 69.8, interval 66.3 to 73.3. For Many Rights they are about 53.3, interval 50.4 to 56.3; about 53.6, interval 51.2 to 56.0; and about 53.8, interval 50.3 to 57.4. A legend gives the three trade-openness values."}
+```{r exercise-predplot-int1, exercise=TRUE, exercise.cap="Run and observe 11", fig.alt="Predicted environmental performance with political rights status on the horizontal axis, in two categories labeled Few Rights and Many Rights. At each category three predicted values are plotted as points with vertical confidence intervals, one for each of three trade-openness values, about 5.8, 7.8 and 9.8. For Few Rights the predictions are about 53.3, interval 50.4 to 56.3; about 53.6, interval 51.2 to 56.0; and about 53.8, interval 50.3 to 57.4. For Many Rights they are about 50.9, interval 45.2 to 56.5; about 60.3, interval 57.3 to 63.3; and about 69.8, interval 66.3 to 73.3. A legend gives the three trade-openness values."}
 plot_model(model_env,
            type = "pred",
            terms = c("rights_f", "ipi_tradeopen"),
@@ -808,16 +808,16 @@ You may see a short message above the plot beginning `Ignoring unknown labels`, 
 
 ```{r quiz-int1-interpret, echo=FALSE}
 question("The plot shows predicted values for Few Rights and Many Rights countries at three selected trade openness levels. What can this orientation show, and what can it not show?",
-  correct = "Right. Discrete snapshots at three trade values, but not how the estimated association evolves continuously.",
-  answer("It shows the group gap at three selected trade openness values, not how it evolves across the full range",
+  correct = "Right. The group difference at three trade values, but not how it changes across the full range.",
+  answer("It shows the group gap at three selected trade openness values, not how it changes across the full range",
          correct = TRUE,
-         message = "Three selected values give you snapshots of the group difference at those points. You can see the reversal, but you cannot read the predicted differences directly across the full range. For that, trade openness needs to be on the x-axis."),
+         message = "Three selected values give you the group difference at those points. You can see the reversal, but you cannot read the predicted differences directly across the full range. For that, trade openness needs to be on the x-axis."),
   answer("This orientation is always preferred when one variable is categorical, because it makes the group comparison easiest to read",
          message = "The choice depends on what you want to communicate. Putting the interval variable on the x-axis shows the full continuous range and is more informative for an interaction interpretation."),
   answer("Because the confidence intervals overlap at the middle trade openness value, the interaction is not statistically significant",
          message = "Each confidence interval shows uncertainty around its own expected outcome. Whether the interaction is statistically distinguishable from zero comes from the interaction-coefficient test, not from whether these separate intervals overlap."),
   answer("This orientation and the continuous-axis orientation show exactly the same information in different visual formats",
-         message = "They show related but not identical information. This orientation gives snapshots at three trade values; the continuous orientation shows the full range for each group."),
+         message = "They show related but not identical information. This orientation gives the group difference at three trade values; the continuous orientation shows the full range for each group."),
   allow_retry = TRUE,
   random_answer_order = TRUE,
   try_again = "How many trade openness values can you read from this plot? What would you need to see the slope across the full range?"
@@ -832,7 +832,7 @@ With **ipi_tradeopen** on the x-axis and **rights_f** producing separate lines, 
 
 Write the complete `plot_model()` call from scratch, using **model_env** as the model object. Set `colors = cb_colors`. Use the title \"Predicted Environmental Performance\\nby Trade Openness and Rights Status\" --- the `\n` breaks it across two lines so it is not cut off at the width of the plot, the x-axis label \"Trade Openness (1-10)\", the y-axis label \"Environmental Performance Index\", and the caption \"Predictions are for countries with average economic freedom.\" Without a `legend.title =` argument the variable name appears as the legend title, so set `legend.title = "Rights Status"` inside the call and add the caption with `labs(caption = "...")`. Four hints are available. Click "Submit Answer" to check your work.
 
-```{r exercise-predplot-int2, exercise=TRUE, exercise.cap="Practice 13", fig.alt="Predicted environmental performance against trade openness, with one line for each rights status. The Few Rights line rises steeply, from about 32.9 at a trade openness of 2 to about 70.9 at 10, a slope of about 4.8 points per unit. The Many Rights line is nearly flat, from about 52.9 at 2 to about 53.9 at 10, a slope of about 0.1 per unit. The two lines cross at a trade openness of about 6.3. Each line has a shaded band; at a trade openness of 2 the Few Rights band runs about 20.8 to 45.1 and the Many Rights band about 46.5 to 59.2. A legend names the two categories, Few Rights and Many Rights."}
+```{r exercise-predplot-int2, exercise=TRUE, exercise.cap="Practice 13", fig.alt="Predicted environmental performance against trade openness, with one line for each rights status. The Many Rights line rises steeply, from about 32.9 at a trade openness of 2 to about 70.9 at 10, a slope of about 4.8 points per unit. The Few Rights line is nearly flat, from about 52.9 at 2 to about 53.9 at 10, a slope of about 0.1 per unit. The two lines cross at a trade openness of about 6.3. Each line has a shaded band; at a trade openness of 2 the Many Rights band runs about 20.8 to 45.1 and the Few Rights band about 46.5 to 59.2. A legend names the two categories, Few Rights and Many Rights."}
 
 ```
 
@@ -947,19 +947,19 @@ grade_this({
 ```{r quiz-int2-interpret, echo=FALSE}
 question_checkbox(
   "Look at the interaction plot with trade openness on the x-axis. Which statements correctly describe what it shows? Select all that apply.",
-  answer("The two lines are not parallel --- the visual signature of an interaction",
+  answer("The two lines are not parallel, which is how an interaction appears in a prediction plot",
          correct = TRUE,
          message = "Non-parallel lines are exactly what an interaction looks like in a prediction plot. The interaction coefficient quantifies the difference in the two estimated associations; the plot makes it visible across the full range."),
-  answer("The Few Rights line rises steeply while the Many Rights line is nearly flat",
+  answer("The Many Rights line rises steeply while the Few Rights line is nearly flat",
          correct = TRUE,
-         message = "The Few Rights estimated association is approximately 4.75 EPI points per unit of trade openness; the Many Rights association is approximately 0.12. This is the interaction finding made visible."),
+         message = "The Many Rights estimated association is approximately 4.75 EPI points per unit of trade openness; the Few Rights association is approximately 0.12. This is the interaction finding made visible."),
   answer("The lines cross at a trade openness of about 6.3, and the ranking of the two groups reverses there",
          correct = TRUE,
          message = "The crossover at approximately 6.3 is where the two predicted values are equal based on the point estimates. The exact location is estimated with uncertainty and should not be reported as a precisely determined threshold."),
   answer("Because the adjusted R-squared is below 0.65, the model's predictions are unreliable",
          correct = FALSE,
          message = "Adjusted R-squared summarizes overall explanatory fit. It does not determine whether the interaction coefficient or specific predictions are reliable."),
-  correct = "Right. The central finding is the contrast between the steep Few Rights slope and the near-flat Many Rights slope. The fitted lines also cross at approximately 6.3.",
+  correct = "Right. The central finding is the contrast between the steep Many Rights slope and the near-flat Few Rights slope. The fitted lines also cross at approximately 6.3.",
   try_again = "Not quite. Compare the steepness of the two lines and check what the caption says is held constant.",
   allow_retry = TRUE,
   random_answer_order = TRUE
@@ -968,23 +968,23 @@ question_checkbox(
 
 ### What We Learned About Political Rights, Trade, and the Environment
 
-The interaction coefficient of −4.63 quantifies the difference between the two estimated associations. The plot makes that difference visible: the Few Rights line sweeps steeply upward while the Many Rights line is nearly flat.
+The interaction coefficient of 4.63 quantifies the difference between the two estimated associations. The plot makes that difference visible: the Many Rights line rises steeply while the Few Rights line is nearly flat.
 
-As an additional feature of the fitted point predictions, the lines cross at approximately **ipi_tradeopen** = 6.3: below that value, Many Rights countries have higher predicted environmental performance, while above it, Few Rights countries do. The exact location is estimated with uncertainty and should not be treated as a precise threshold.
+As an additional feature of the fitted point predictions, the lines cross at approximately **ipi_tradeopen** = 6.3: below that value, Few Rights countries have higher predicted environmental performance, while above it, Many Rights countries do. The exact location is estimated with uncertainty and should not be treated as a precise threshold.
 
-Here is what a complete interpretation looks like, working through all six components from the Interpreting Interaction Plots section above:
+The box below is an example write-up of the plot --- one way it could be reported in a paper --- covering all six components from the Interpreting Interaction Plots section above.
 
-::: {.research-example}
-*As trade openness increases, predicted environmental performance rises steeply in Few Rights countries and barely changes in Many Rights countries. Predictions hold the economic freedom score at its mean throughout. At a trade openness score of about 5, Few Rights countries are predicted to score approximately 46 on the Environmental Performance Index while Many Rights countries are predicted to score approximately 52 --- Many Rights are ahead. At a score of about 9, Few Rights countries are predicted to reach approximately 65 while Many Rights countries remain near 53 --- Few Rights have overtaken them by a wide margin. The prediction lines and their confidence bands overlap near the middle of the trade-openness range, where the fitted values are closest. As an additional feature of the point estimates, the lines cross near 6.3, where the predicted advantage shifts from Many Rights to Few Rights countries; this should not be treated as a precisely determined threshold. This is consistent with the hypothesis that the estimated association between trade openness and environmental performance is stronger in countries with limited political rights.*
+::: {.write-up}
+As trade openness increases, predicted environmental performance rises steeply in countries with many political rights and barely changes in countries with few. Predictions hold the economic freedom score at its mean throughout. At a trade openness score of about 5, countries with few rights are predicted to score approximately 53 on the Environmental Performance Index and countries with many rights approximately 47; at a score of about 9, countries with few rights remain near 54 while those with many rights reach approximately 66. The prediction lines and their confidence bands overlap near the middle of the trade-openness range, where the fitted values are closest. The lines cross near 6.3, where the predicted advantage shifts from countries with few rights to countries with many; that point is estimated with uncertainty and should not be treated as a precise threshold. This is the opposite of the hypothesis that the association between trade openness and environmental performance is stronger in countries with limited political rights: the association is strong only where political rights are broad.
 :::
 
 ## Example 3: Electoral Systems, Parliamentary History, and Women's Representation
 
 Tutorial 17's third example finds that the relationship between how long a parliament has been seating women and its representation today depends on the electoral system. The three conditional slopes were 0.194 under plurality rules, 0.091 under proportional rules, and -0.038 under mixed rules. Those are three numbers in a table. What they mean is easiest to see as three lines.
 
-Example 1 already showed you a crossing: the three wage-growth lines meet at about 5% mortality risk and swap order. But there the conditional slopes all had the same sign, so every line still fell --- what changed was which fell fastest. Here one slope is positive and another negative, so the mixed line runs the opposite way from the other two and is crossed by both. A crossing produced by slopes of opposite sign is a qualitatively different pattern from one produced by slopes of the same sign that happen to meet --- not better supported, but describing something different about the world.
+Example 1 already showed you a crossing: the three wage-growth lines meet at about 5.4% mortality risk and swap order. But there the conditional slopes all had the same sign, so every line still fell --- what changed was which fell fastest. Here one slope is positive and another negative, so the mixed line runs the opposite way from the other two and is crossed by both. A crossing produced by slopes of opposite sign is a qualitatively different pattern from one produced by slopes of the same sign that happen to meet --- not better supported, but describing something different about the world.
 
-The data frame **ipu** describes 193 national parliaments. **women_percent** is missing for 8 of them and **gender_quota** for one; **electoral_system** leaves 15 countries unclassified into the three families used here, and **years_since_first_woman** --- the source of the centred **years_c** --- is recorded for all 193.
+The data frame **ipu** describes 193 national parliaments. **women_percent** is missing for 8 of them and **gender_quota** for one; **electoral_system** leaves 15 countries unclassified into the three families used here, and **years_since_first_woman** --- the source of the centered **years_c** --- is recorded for all 193.
 
 The model is **model_rep_int**, already estimated:
 
@@ -992,7 +992,7 @@ The model is **model_rep_int**, already estimated:
 lm(women_percent ~ quota_f + electoral_f * years_c, data = ipu)
 ```
 
-**years_c** is centered, so zero is a parliament that first seated a woman around 1966. Negative values are parliaments that seated their first woman more recently, positive values are ones that did so earlier. **quota_f** is a control and sits outside the interaction.
+**years_c** is centered, so zero is a parliament that first seated a woman around 1966. Negative values are parliaments that seated their first woman more recently, positive values are ones that did so earlier. **quota_f** is a control and is not part of the interaction.
 
 ### Obtain Specific Predicted Values
 
@@ -1179,7 +1179,7 @@ grade_this({
 
 ### Changing a Held Value
 
-**quota_f** is a control sitting outside the interaction, so the plot above holds it at "No quota", its reference category. Conditioning on "Quota" instead answers a different question: what these three trajectories look like among countries that have adopted a quota. The `condition` argument, introduced in Tutorial 16, does this.
+**quota_f** is a control that is not part of the interaction, so the plot above holds it at "No quota", its reference category. Conditioning on "Quota" instead answers a different question: what these three lines look like among countries that have adopted a quota. The `condition` argument, introduced in Tutorial 16, does this.
 
 **Run and observe 17: The same plot for quota countries**
 
@@ -1196,7 +1196,7 @@ plot_model(model_rep_int,
   labs(caption = "Predictions are for countries with a gender quota.")
 ```
 
-Compare this to the plot you produced. All three lines sit about 6.9 percentage points higher --- the Quota coefficient. Nothing else moves: the three slopes are unchanged, and the lines still cross at the same place. That is what it means for **quota_f** to be outside the interaction. It shifts the level of every line and changes the relationship of none of them.
+Compare this to the plot you produced. All three lines sit about 6.9 percentage points higher --- the Quota coefficient. Nothing else moves: the three slopes are unchanged, and the lines still cross at the same place. That is what it means for **quota_f** not to be part of the interaction. It shifts the level of every line and changes the relationship of none of them.
 
 ### Interpreting the Crossing
 
@@ -1205,7 +1205,7 @@ Compare this to the plot you produced. All three lines sit about 6.9 percentage 
 ```{r quiz-ipu-crossing, echo=FALSE}
 question("The plurality and mixed lines cross inside the plot. Which statement best describes what that crossing means?",
   correct = "Right. The two lines run in opposite directions, so the crossing is a reversal.",
-  answer("The two lines run in opposite directions, so which system leads depends on where you look",
+  answer("The lines run in opposite directions, so which system is predicted higher depends on history",
          correct = TRUE,
          message = "Under plurality rules the predicted percentage rises the earlier a parliament first seated a woman; under mixed rules it falls. Among parliaments that seated their first woman recently, mixed systems are predicted highest. Among those that did so long ago, plurality systems are. The crossing point sits at a parliament whose first woman arrived around 1941, which is inside the observed data --- the file runs back to 1907."),
   answer("The two groups converge, so electoral system stops mattering once a parliament has been seating women long enough",
@@ -1222,12 +1222,12 @@ question("The plurality and mixed lines cross inside the plot. Which statement b
 
 ### What We Learned About Electoral Systems, History, and Representation
 
-::: {.research-example}
+::: {.write-up}
 The three-line plot shows what a table of interaction coefficients cannot. Under plurality rules, the earlier a parliament first seated a woman, the more women it is predicted to seat today --- from about 11% for a parliament whose first woman arrived around 2006 to about 26% for one dating back to 1926. Under proportional rules the same relationship holds but is shallower, running from about 22% to about 30%. Under mixed rules it runs the other way: from about 26% down to about 23%.
 
 The consequence is that the mixed line is overtaken twice rather than a gap simply widening. Among parliaments that first seated a woman recently, mixed systems are predicted to have the highest representation and plurality systems the lowest, a spread of about 15 percentage points. Proportional systems pass mixed at a parliament whose first woman arrived around 1978, and plurality systems pass it around 1941. Both crossings fall well inside the data: mixed-system parliaments here first seated a woman between 1919 and 2003, and the two crossings sit at 1941 and 1978. Among parliaments with the longest histories the ordering has fully reversed: mixed systems are predicted lowest, about 3.5 points below plurality and 7 below proportional.
 
-What the plot does not do is explain the mixed-system pattern. Tutorial 17 found that this is the one contrast the data distinguish clearly, and also the one on which the institutional argument is least specific. Seeing it as a line makes the finding harder to overlook, which is a reason to plot predictions rather than only report coefficients --- but a picture of an unexplained pattern is still an unexplained pattern.
+What the plot does not do is explain the mixed-system pattern. It is the one contrast the data distinguish clearly, and also the one on which the institutional argument is least specific. Seeing it as a line makes the finding harder to overlook, which is a reason to plot predictions rather than only report coefficients --- but a picture of an unexplained pattern is still an unexplained pattern.
 :::
 
 
@@ -1288,7 +1288,7 @@ question("How would you correct this claim?",
          correct = TRUE,
          message = "A nonzero estimated interaction always produces non-parallel point-estimate lines. Statistical significance is determined by the t-statistic and p-value on the interaction term, not by the visual appearance of the lines."),
   answer("The colleague is correct --- non-parallel lines can only arise when the interaction coefficient is significantly different from zero",
-         message = "Non-parallel lines result from any nonzero estimated interaction, regardless of significance. A non-significant interaction still produces non-parallel lines; they just reflect sampling variation that could plausibly be zero in the population."),
+         message = "Non-parallel lines result from any nonzero estimated interaction, regardless of significance. A non-significant interaction still produces non-parallel lines; they just reflect an estimated interaction whose true value could plausibly be zero."),
   answer("The colleague is correct if the confidence bands for the three lines do not overlap, since that confirms a statistically significant separation",
          message = "These are confidence bands for separate predicted outcomes, not a confidence interval for their difference. Whether they overlap does not establish whether the interaction coefficient is statistically significant."),
   answer("The plot is uninformative about the interaction --- only the coefficient table can say whether the interaction is clearly supported by the data",
@@ -1303,11 +1303,11 @@ question("How would you correct this claim?",
 
 The same two tools, `predict()` and `plot_model()`, work for additive and interaction models alike. The tools are identical; what changes is what they reveal.
 
-1. **The workflow is: table → specific predictions → plot.** The `predict()` calls give you concrete numbers before you see the full picture. The plot shows how predicted outcomes change across the full range of the predictor, with uncertainty visible as a shaded band.
+1. **The workflow is: table → specific predictions → plot.** The `predict()` calls give you concrete numbers before you see the plot. The plot shows how predicted outcomes change across the full range of the predictor, with uncertainty visible as a shaded band.
 
 2. **`predict()` requires a `newdata` data frame with every predictor named and typed exactly as in the model.** For categorical variables coded as factors, use `factor("level", levels = levels(data$variable))`. The output is in the units of the outcome variable.
 
-3. **`plot_model(type = "pred")` sweeps across the full range of the x-axis predictor.** Variable names in `terms` are always quoted strings. Always add `labs(caption = "...")` to state the held values. Use `condition = list(variable_name = value)` to override defaults --- note that variable names in `condition` are unquoted, and values are numbers or quoted strings depending on the predictor type.
+3. **`plot_model(type = "pred")` computes predictions across the full range of the x-axis predictor.** Variable names in `terms` are always quoted strings. Always add `labs(caption = "...")` to state the held values. Use `condition = list(variable_name = value)` to override defaults --- note that variable names in `condition` are unquoted, and values are numbers or quoted strings depending on the predictor type.
 
 4. **For interval × interval interactions:** choose two or three meaningful values of one variable and for each, compute the [predicted difference]{.important-text} between a low and a high value of the other variable. The within-pair difference is the model-implied predicted difference at that level of the other variable. Comparing those differences across chosen values shows how the interaction changes the relationship. In the plot, use `terms = c("x_axis_var", "other_var [meansd]")` to show three lines automatically at mean ± 1 SD. Non-parallel lines make the changing predicted difference directly visible.
 
@@ -1317,7 +1317,7 @@ The same two tools, `predict()` and `plot_model()`, work for additive and intera
 
 7. **A complete interpretation of an interaction plot covers:** the pattern for each group or line (direction and steepness), the held values, specific predicted values and their differences, the confidence bands, and the connection to the hypothesis. When the fitted lines cross, check where. A crossing inside the observed range of the x-axis variable means the ordering of the groups actually reverses within the data --- a substantive finding. A crossing that would occur only beyond the observed range is an extrapolation rather than a finding. Either way it is a feature of the point estimates, and the confidence bands show how uncertain the predicted outcomes are near the crossing --- they are not a test of it. Whether the interaction itself is supported comes from the coefficient test, or the joint test when a categorical predictor contributes several interaction terms.
 
-Tutorial 19 changes the outcome. Everything so far has predicted a quantity --- a vote share, a percentage, an index score --- with a straight line. When the outcome is binary, whether a country ratified a treaty or a respondent turned out to vote, that line no longer works, and logistic regression takes its place.
+Tutorial 19 changes the outcome. Everything so far has predicted a quantity --- a percentage of the vote, a percentage of seats, an index score --- with a straight line. When the outcome is binary, whether a country ratified a treaty or a respondent turned out to vote, that line no longer works, and logistic regression takes its place.
 
 ```{r tutorial-success-banner-18, results="asis", echo=FALSE}
 cat('
