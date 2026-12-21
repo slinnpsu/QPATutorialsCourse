@@ -73,7 +73,7 @@
 #' original sources into a state-year dataset. Variables may differ in their
 #' original coverage, measurement procedures, and source organizations.
 #'
-#' Tutorial 17 creates two additional variables from this dataset:
+#' Tutorial 16 creates two additional variables from this dataset:
 #'
 #' \itemize{
 #'   \item `p.liberal`, equal to `liberal / 100`, which expresses the liberal
