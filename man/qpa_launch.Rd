@@ -17,6 +17,12 @@ way to run tutorials if you are using assistive technology or prefer working
 in a browser rather than RStudio's internal viewer.
 }
 \details{
+In RStudio the tutorial runs as a background job in its own R session, so
+the Console stays free for your own work while the tutorial is open, and
+it opens in your browser as soon as it is ready. Stop the tutorial with the
+red stop sign in the Background Jobs tab. Outside RStudio the tutorial runs
+in the current R session.
+
 Called with no argument, prints the list of all tutorials grouped by topic,
 with the title and description of each taken from the tutorial itself.
 }

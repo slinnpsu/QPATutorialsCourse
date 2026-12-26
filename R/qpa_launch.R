@@ -4,6 +4,12 @@
 #' way to run tutorials if you are using assistive technology or prefer working
 #' in a browser rather than RStudio's internal viewer.
 #'
+#' In RStudio the tutorial runs as a background job in its own R session, so
+#' the Console stays free for your own work while the tutorial is open, and
+#' it opens in your browser as soon as it is ready. Stop the tutorial with the
+#' red stop sign in the Background Jobs tab. Outside RStudio the tutorial runs
+#' in the current R session.
+#'
 #' Called with no argument, prints the list of all tutorials grouped by topic,
 #' with the title and description of each taken from the tutorial itself.
 #'
@@ -52,13 +58,92 @@ qpa_launch <- function(tutorial = NULL) {
     stop("'tutorial' must be a number or a character string.")
   }
 
-  options(shiny.launch.browser = TRUE)
-  learnr::run_tutorial(
-    name = dir_name,
-    package = "QPATutorialsCourse",
-    as_rstudio_job = FALSE,
-    shiny_args = list(launch.browser = TRUE)
+  can_run_job <- rstudioapi::isAvailable() &&
+    rstudioapi::hasFun("runScriptJob")
+
+  if (!can_run_job) {
+    options(shiny.launch.browser = TRUE)
+    return(learnr::run_tutorial(
+      name = dir_name,
+      package = "QPATutorialsCourse",
+      as_rstudio_job = FALSE,
+      shiny_args = list(launch.browser = TRUE)
+    ))
+  }
+
+  qpa_launch_job(dir_name)
+}
+
+
+# ---------------------------------------------------------------------------
+# Run a tutorial as an RStudio background job and open it in the browser.
+# learnr's own job mode asks RStudio to open the browser from inside the
+# job, which fails on some machines and leaves only a printed address. Here
+# the job serves the tutorial on a known port with no browser, and the
+# student's own session waits for that port to answer, without holding the
+# Console, then opens the default browser itself.
+# ---------------------------------------------------------------------------
+qpa_launch_job <- function(dir_name) {
+  port <- httpuv::randomPort()
+  url <- sprintf("http://127.0.0.1:%d", port)
+
+  script <- sprintf(
+    paste(
+      "learnr::run_tutorial(",
+      "  name = %s,",
+      "  package = \"QPATutorialsCourse\",",
+      "  as_rstudio_job = FALSE,",
+      "  shiny_args = list(host = \"127.0.0.1\", port = %dL,",
+      "                    launch.browser = FALSE)",
+      ")",
+      sep = "\n"
+    ),
+    deparse(dir_name), port
   )
+  script_file <- tempfile("qpa_tutorial_", fileext = ".R")
+  writeLines(script, script_file)
+
+  rstudioapi::jobRunScript(
+    path = script_file,
+    name = paste("Tutorial:", dir_name),
+    workingDir = getwd()
+  )
+
+  message(
+    "Tutorial ", dir_name, " is starting in the background. It opens in ",
+    "your web browser when it is ready, which can take up to a minute the ",
+    "first time.\nThe Console stays free for your own work. To stop the ",
+    "tutorial, click the red stop sign in the Background Jobs tab."
+  )
+
+  qpa_open_when_ready(url, port, started = Sys.time())
+  invisible(url)
+}
+
+
+# Check every half second whether the tutorial is answering on its port,
+# using later so that the Console is not held while waiting. Open the
+# browser once it answers; give up after five minutes with the address.
+qpa_open_when_ready <- function(url, port, started) {
+  ready <- suppressWarnings(tryCatch(
+    {
+      con <- socketConnection("127.0.0.1", port, open = "r+", timeout = 1)
+      close(con)
+      TRUE
+    },
+    error = function(e) FALSE
+  ))
+
+  if (ready) {
+    utils::browseURL(url)
+  } else if (difftime(Sys.time(), started, units = "secs") > 300) {
+    message(
+      "The tutorial did not start within five minutes. Check the ",
+      "Background Jobs tab for an error message."
+    )
+  } else {
+    later::later(function() qpa_open_when_ready(url, port, started), 0.5)
+  }
 }
 
 
